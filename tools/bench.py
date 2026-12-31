@@ -30,7 +30,12 @@ there; never committed to src/), which this tool drives:
   - GTASA_SCENE_BENCH writes a line a frame from ready (after the hook's warm-up: 200 frames and 15 s of game time
     from the scene's load) for GTASA_SCENE_BENCH_MS of game time: the frame's wall time and its phases (Idle's),
     the main thread's CPU time, its waits on the render queue's thread and the CD stream, the pools' vehicles and peds
-    and the render queue's commands by type.
+    and the render queue's commands by type;
+  - GTASA_SCENE_BENCH_STAGES (`run --stages`) times the frame's render stages as the detailed performance overlay
+    does (CPerfOverlay's, with the overlay off) and adds them to each line after an `S`: each stage's main thread
+    ms, render queue thread ms and GPU ms (a total of the frames the GPU timed since the last line, and their
+    count), and its draws. `report` shows each scene's stages. It costs the stages' marks and timestamps, so time a
+    change's frame rate without it.
 
 Each run: a headless sway (wlroots' headless backend on the GPU's render node) of the given size, the game in it
 full screen in bwrap with no input devices, no network, and a scratch HOME, XDG folders and GTASA_USER_DIR (the
@@ -102,6 +107,9 @@ SCENES = {
 COLUMNS = ["frame", "wall", "timer", "process", "audio", "prerender", "scene", "other", "present", "loop", "cpu",
            "queuewait", "cdwait", "cdreads", "cdkb", "vehicles", "peds"]
 PHASES = ["timer", "process", "audio", "prerender", "scene", "other", "present", "loop"]
+# stagetimes: the render stages (renderer_stats.h's PortRenderStage), the line's fields after "S"
+STAGES = ["update", "shadow map", "sky", "world", "lods", "peds+vehicles", "alpha", "water", "shadows", "effects",
+          "post", "hud", "overlay", "present"]
 # the Windows hook's D3D9 device calls a frame, after the render queue's 64 commands (d3d9device.c's gBenchD3D9)
 D3D9_NAMES = ["DrawIndexedPrimitive", "DrawPrimitive", "DrawPrimitiveUP", "DrawIndexedPrimitiveUP", "primitives",
               "SetRenderState", "SetRenderState same", "SetTexture", "SetTexture same", "SetSamplerState",
@@ -270,6 +278,8 @@ def one_run(args, name, scene, run_dir, menu=None, shot=False):
         env["GTASA_SCENE_TRAFFIC"] = "1"
     if scene and scene.get("move"):
         env["GTASA_SCENE_MOVE"] = "%g %g %g" % scene["move"]
+    if getattr(args, "stages", False):
+        env["GTASA_SCENE_BENCH_STAGES"] = "1"
     for kv in args.env:
         k, v = kv.split("=", 1)
         env[k] = v
@@ -559,14 +569,34 @@ def compare(args):
     return worst
 
 
-def load_frames(path):
+def load_frames(path, stages=None):
+    """the lines' fields; with stages a list, each line's stage fields (after "S") into it too (None for a line
+    without them)"""
     rows = []
     for line in open(path):
         if line.startswith("#") or not line.strip():
             continue
-        f = line.split()
-        rows.append([float(x) for x in f])
+        main, _, staged = line.partition(" S ")
+        rows.append([float(x) for x in main.split()])
+        if stages is not None:
+            stages.append([float(x) for x in staged.split()] if staged.strip() else None)
     return rows
+
+
+def summarise_stages(stage_rows):
+    """each stage's mean a frame: the main thread's ms, the render queue thread's ms, the GPU's ms (its total over
+    the frames it timed) and the draws"""
+    rows = [r for r in stage_rows if r and len(r) >= 4 * len(STAGES) + 1]
+    if not rows:
+        return None
+    n = len(STAGES)
+    gpu_frames = sum(r[3 * n] for r in rows)
+    out = {}
+    for i, name in enumerate(STAGES):
+        out[name] = dict(cpu=statistics.fmean(r[i] for r in rows), rt=statistics.fmean(r[n + i] for r in rows),
+                         gpu=sum(r[2 * n + i] for r in rows) / gpu_frames if gpu_frames else None,
+                         draws=statistics.fmean(r[3 * n + 1 + i] for r in rows))
+    return out
 
 
 def pct(values, p):
@@ -580,7 +610,8 @@ def pct(values, p):
 
 
 def summarise_run(run_dir, gpu_busy=None):
-    rows = load_frames(os.path.join(run_dir, "frames.txt"))
+    stage_rows = []
+    rows = load_frames(os.path.join(run_dir, "frames.txt"), stage_rows)
     names = command_names()
     n = len(COLUMNS)
     col = {c: [r[i] for r in rows] for i, c in enumerate(COLUMNS)}
@@ -598,6 +629,9 @@ def summarise_run(run_dir, gpu_busy=None):
         if vals and max(vals) > 0:
             cmds[cname] = statistics.fmean(vals)
     s["commands_per_frame"] = cmds
+    stages = summarise_stages(stage_rows)
+    if stages:
+        s["stages_ms"] = stages
     d3d9 = {}
     for i, dname in enumerate(D3D9_NAMES):
         vals = [r[n + 64 + i] for r in rows if len(r) > n + 64 + i]
@@ -802,6 +836,8 @@ def one_run_windows(args, name, scene, run_dir, shot=False):
         env["GTASA_SCENE_TRAFFIC"] = "1"
     if scene.get("move"):
         env["GTASA_SCENE_MOVE"] = "%g %g %g" % scene["move"]
+    if getattr(args, "stages", False) and not shot:
+        env["GTASA_SCENE_BENCH_STAGES"] = "1"
     for kv in args.env:
         k, v = kv.split("=", 1)
         env[k] = v
@@ -925,6 +961,29 @@ def table(dirs):
                 c("rqDrawIndexed") + c("rqDrawNonIndexed"), c("rqSelectShader"), c("rqSelectTexture"),
                 statistics.median(r["vehicles"] for r in runs), statistics.median(r["peds"] for r in runs)))
         out.append("")
+        # stagetimes: each scene's render stages (run --stages), the runs' medians
+        for s, runs in scene_rows(d).items():
+            runs = [r for r in runs if r.get("stages_ms")]
+            if not runs:
+                continue
+            out.append("%s, %s: mean a frame by render stage (main thread, render queue thread, GPU)" % (
+                d["meta"]["label"], s))
+            out.append("")
+            out.append("| stage | cpu ms | rt ms | gpu ms | draws |")
+            out.append("|---|---|---|---|---|")
+            total = dict(cpu=0.0, rt=0.0, gpu=0.0, draws=0.0)
+            for name in STAGES:
+                v = {}
+                for k in ("cpu", "rt", "gpu", "draws"):
+                    vals = [r["stages_ms"][name][k] for r in runs if r["stages_ms"][name][k] is not None]
+                    v[k] = statistics.median(vals) if vals else None
+                    if v[k] is not None:
+                        total[k] += v[k]
+                out.append("| %s | %.2f | %.2f | %s | %.0f |" % (
+                    name, v["cpu"], v["rt"], "%.2f" % v["gpu"] if v["gpu"] is not None else "-", v["draws"]))
+            out.append("| frame | %.2f | %.2f | %.2f | %.0f |" % (total["cpu"], total["rt"], total["gpu"],
+                                                                  total["draws"]))
+            out.append("")
     return "\n".join(out)
 
 
@@ -953,6 +1012,8 @@ def main():
     r.add_argument("--max-load", type=float, default=12.0, help="wait while more threads than this are running (other builds)")
     r.add_argument("--perf", action="store_true", help="perf record -g over the measured part")
     r.add_argument("--shot", action="store_true", help="a screenshot (shot.ppm) after the measured part")
+    r.add_argument("--stages", action="store_true",
+                   help="the render stages' times in each frame's line too (GTASA_SCENE_BENCH_STAGES)")
     r.add_argument("--cold-cache", action="store_true", help="no shader cache kept between runs")
     r.add_argument("--warm", action="store_true", help="an unmeasured run first, to fill the shader caches")
     r.add_argument("--label", default="")

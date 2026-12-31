@@ -15,6 +15,17 @@
 // frames since the last time; the graph has every frame's time. The pools and
 // lists are counted then too, and only at Detailed: some are counted by
 // walking them.
+//
+// stagetimes: at Detailed (or for the bench's hook) the frame is cut into its
+// render stages (PortRenderStage) at the places Main.cpp's Idle, RenderScene
+// and RenderEffects, CRenderer's loops and CVisibilityPlugins' sorted lists
+// call SetStage and SetEntityStage. Each stage's time on the main thread is
+// the counter's time in it, so the stages add up to the frame; each mark is
+// also the renderer's (PortRendererStageMark): the render queue's thread
+// times its own stretches of the stage, and the renderer's GPU timestamps
+// (renderer_stats.h) its stretches on the GPU, read a few frames later. The
+// table is made twice a second (PERF_OVERLAY_STAGE_WINDOW_MS) from the frames
+// since the last time. Off, a stage's call is one test of ms_bStagesOn.
 
 #include <stdio.h>
 #include <string.h>
@@ -69,6 +80,12 @@
 #define PERF_OVERLAY_GRAPH_HEIGHT 22.0f
 #define PERF_OVERLAY_GRAPH_TOP_MS 50.0f
 #define PERF_OVERLAY_MIDDLE_Y 232.0f
+// stagetimes: the stages' table's window, its numbers' columns, and the
+// entity marks a frame (StageOfEntity's), below the renderers' room for the
+// frame's marks (PORT_STAGE_MARKS) with some for the frame's own stages
+#define PERF_OVERLAY_STAGE_WINDOW_MS 500.0f
+#define PERF_OVERLAY_STAGE_NUMBER_WIDTH 27.0f
+#define PERF_OVERLAY_ENTITY_MARKS (PORT_STAGE_MARKS - 64)
 // the quads: the two panels, the graph's bars and its two lines
 #define PERF_OVERLAY_MAX_QUADS (2 + PERF_OVERLAY_GRAPH_FRAMES + 2)
 
@@ -102,6 +119,24 @@ RwIm2DVertex CPerfOverlay::ms_aQuadVertices[PERF_OVERLAY_MAX_QUADS * 4];
 RwImVertexIndex CPerfOverlay::ms_aQuadIndices[PERF_OVERLAY_MAX_QUADS * 6];
 int32 CPerfOverlay::ms_nNumQuads;
 bool CPerfOverlay::ms_bMeasuring;
+bool CPerfOverlay::ms_bStagesOn;
+bool CPerfOverlay::ms_bStagesForBench;
+int32 CPerfOverlay::ms_nStage;
+int32 CPerfOverlay::ms_nLoopStage;
+uint64 CPerfOverlay::ms_nStageStart;
+uint64 CPerfOverlay::ms_nStageDrawsStart;
+int32 CPerfOverlay::ms_nEntityMarks;
+uint64 CPerfOverlay::ms_anStageCycles[PORT_NUM_STAGES];
+uint64 CPerfOverlay::ms_anStageDraws[PORT_NUM_STAGES];
+uint64 CPerfOverlay::ms_anLastStageCycles[PORT_NUM_STAGES];
+uint64 CPerfOverlay::ms_anLastStageDraws[PORT_NUM_STAGES];
+uint64 CPerfOverlay::ms_anWindowStageCycles[PORT_NUM_STAGES];
+uint64 CPerfOverlay::ms_anWindowStageDraws[PORT_NUM_STAGES];
+int32 CPerfOverlay::ms_nStageWindowFrames;
+float CPerfOverlay::ms_fStageWindowMs;
+PortRendererStats CPerfOverlay::ms_StageWindowStats;
+bool CPerfOverlay::ms_bStageWindowStarted;
+CPerfOverlayStages CPerfOverlay::ms_Stages;
 
 // sa.ini's values of [Display] PerfOverlay, the levels' order
 const char *const LevelNames[NUM_PERF_OVERLAY_LEVELS] = {"off", "simple",
@@ -113,6 +148,13 @@ const char *const RowLabels[NUM_PERF_ROWS] = {
     "POV_EIN", "POV_CLM", "POV_TSK", "POV_EVT", "POV_PIN", "POV_VIS", "POV_VLD",
     "POV_INV", "POV_AEN", "POV_AUW", "POV_ABT", "POV_ADL", "POV_COR", "POV_SST",
     "POV_STS", "POV_PSH", "POV_PBN", "POV_FXP", "POV_FXM", "POV_EXP", "POV_FIR",
+};
+
+// stagetimes: the stages' labels (sa_data_files' POV_G texts),
+// PortRenderStage's order
+const char *const StageLabels[PORT_NUM_STAGES] = {
+    "POV_GUP", "POV_GSM", "POV_GSK", "POV_GWD", "POV_GLD", "POV_GPV", "POV_GAL",
+    "POV_GWT", "POV_GSH", "POV_GFX", "POV_GPO", "POV_GHD", "POV_GOV", "POV_GPR",
 };
 
 const CRGBA PanelColour(0, 0, 0, 150);
@@ -302,9 +344,38 @@ void CPerfOverlay::StartWindow() {
 
 void CPerfOverlay::BeginFrame() {
   const int32 level = GetLevel();
+  // stagetimes: the stages at Detailed, or for the bench's hook
+  const bool stages = level == PERF_OVERLAY_DETAILED || ms_bStagesForBench;
   // told every frame: the render queue made again (a new device) starts
   // without it
-  PortRendererStatsWanted(level != PERF_OVERLAY_OFF);
+  PortRendererStatsWanted(stages ? 2 : level != PERF_OVERLAY_OFF ? 1 : 0);
+  if (stages) {
+    if (ms_bStagesOn)
+      EndStageFrame(); // the last frame's
+    else {
+      // from this frame: the update's stage begins
+      ms_nStage = ms_nLoopStage = PORT_STAGE_UPDATE;
+      ms_nStageStart = CTimer::GetPerformanceCycles();
+      ms_nStageDrawsStart = PortRendererStageMark(PORT_STAGE_UPDATE);
+      ms_nEntityMarks = 0;
+      memset(ms_anStageCycles, 0, sizeof(ms_anStageCycles));
+      memset(ms_anStageDraws, 0, sizeof(ms_anStageDraws));
+      ms_bStageWindowStarted = false;
+    }
+    if (!ms_bStageWindowStarted ||
+        ms_fStageWindowMs >= PERF_OVERLAY_STAGE_WINDOW_MS) {
+      if (ms_bStageWindowStarted && level == PERF_OVERLAY_DETAILED)
+        MakeStageFigures();
+      ms_bStageWindowStarted = true;
+      ms_nStageWindowFrames = 0;
+      ms_fStageWindowMs = 0.0f;
+      memset(ms_anWindowStageCycles, 0, sizeof(ms_anWindowStageCycles));
+      memset(ms_anWindowStageDraws, 0, sizeof(ms_anWindowStageDraws));
+      PortRendererGetStats(&ms_StageWindowStats);
+    }
+  } else
+    ms_Stages.m_bMade = false;
+  ms_bStagesOn = stages;
   ms_bFrameTimed = level != PERF_OVERLAY_OFF;
   if (!ms_bFrameTimed) {
     ms_bFrameStarted = false;
@@ -372,6 +443,7 @@ void CPerfOverlay::Process() {
 }
 
 void CPerfOverlay::BeginShadowMap() {
+  SetStage(PORT_STAGE_SHADOW_MAP); // stagetimes
   if (ms_bFrameTimed)
     ms_nShadowStart = CTimer::GetPerformanceCycles();
 }
@@ -380,9 +452,191 @@ void CPerfOverlay::EndShadowMap() {
   if (ms_bFrameTimed)
     ms_nShadowCycles +=
         (uint32)(CTimer::GetPerformanceCycles() - ms_nShadowStart);
+  // stagetimes: the mirror's reflection, drawn next, is the world's
+  SetStage(PORT_STAGE_WORLD);
+}
+
+// ---- stagetimes: the render stages ----
+
+// the stretch since the last mark is the stage it entered; loop: a stage of
+// the frame's own (SetStage), the one SetEntityStage goes back to
+void CPerfOverlay::EnterStage(int32 stage, bool loop) {
+  if (stage < 0 || stage >= PORT_NUM_STAGES)
+    return;
+  if (loop)
+    ms_nLoopStage = stage;
+  if (stage == ms_nStage)
+    return;
+  const uint64 now = CTimer::GetPerformanceCycles();
+  const uint64 draws = PortRendererStageMark(stage);
+  ms_anStageCycles[ms_nStage] += now - ms_nStageStart;
+  ms_anStageDraws[ms_nStage] += Since(draws, ms_nStageDrawsStart);
+  ms_nStage = stage;
+  ms_nStageStart = now;
+  ms_nStageDrawsStart = draws;
+}
+
+void CPerfOverlay::EnterEntityStage(int32 stage) {
+  if (stage < 0)
+    stage = ms_nLoopStage;
+  if (stage == ms_nStage)
+    return;
+  // past the frame's room, the entities stay in the loop's stage (the way
+  // back to it is always marked)
+  if (stage != ms_nLoopStage && ms_nEntityMarks >= PERF_OVERLAY_ENTITY_MARKS)
+    return;
+  ms_nEntityMarks++;
+  EnterStage(stage, false);
+}
+
+int32 CPerfOverlay::StageOfEntity(const CEntity *pEntity) {
+  return pEntity->GetIsTypePed() || pEntity->GetIsTypeVehicle()
+             ? PORT_STAGE_PEDS_VEHICLES
+             : -1;
+}
+
+// the last frame's stages closed (its present ends here) and added to the
+// window's; this frame's update begins
+void CPerfOverlay::EndStageFrame() {
+  if (ms_nStage != PORT_STAGE_UPDATE)
+    EnterStage(PORT_STAGE_UPDATE, true);
+  else {
+    // a frame that ended in the update (a loading screen's): its stretch closed
+    // here all the same, the renderer's mark of the same stage harmless
+    const uint64 now = CTimer::GetPerformanceCycles();
+    const uint64 draws = PortRendererStageMark(PORT_STAGE_UPDATE);
+    ms_anStageCycles[ms_nStage] += now - ms_nStageStart;
+    ms_anStageDraws[ms_nStage] += Since(draws, ms_nStageDrawsStart);
+    ms_nStageStart = now;
+    ms_nStageDrawsStart = draws;
+    ms_nLoopStage = PORT_STAGE_UPDATE;
+  }
+  uint64 cycles = 0;
+  for (int32 i = 0; i < PORT_NUM_STAGES; i++) {
+    ms_anLastStageCycles[i] = ms_anStageCycles[i];
+    ms_anLastStageDraws[i] = ms_anStageDraws[i];
+    ms_anWindowStageCycles[i] += ms_anStageCycles[i];
+    ms_anWindowStageDraws[i] += ms_anStageDraws[i];
+    cycles += ms_anStageCycles[i];
+  }
+  memset(ms_anStageCycles, 0, sizeof(ms_anStageCycles));
+  memset(ms_anStageDraws, 0, sizeof(ms_anStageDraws));
+  ms_nEntityMarks = 0;
+  ms_nStageWindowFrames++;
+  ms_fStageWindowMs +=
+      (float)((double)cycles / (double)CTimer::GetCyclesPerMillisecond());
+}
+
+void CPerfOverlay::GetLastFrameStages(float *cpuMs, uint32 *draws) {
+  for (int32 i = 0; i < PORT_NUM_STAGES; i++) {
+    cpuMs[i] = (float)((double)ms_anLastStageCycles[i] /
+                       (double)CTimer::GetCyclesPerMillisecond());
+    draws[i] = (uint32)ms_anLastStageDraws[i];
+  }
+}
+
+// the window's stages into the table's: a frame's, on average. The GPU's are
+// of the frames it timed in the window (a few frames late, the same number)
+void CPerfOverlay::MakeStageFigures() {
+  const int32 frames = ms_nStageWindowFrames;
+  if (frames <= 0)
+    return;
+  PortRendererStats stats;
+  PortRendererGetStats(&stats);
+  const PortRendererStats &before = ms_StageWindowStats;
+  CPerfOverlayStages &st = ms_Stages;
+  const unsigned gpuFrames = stats.gpuStageFrames - before.gpuStageFrames;
+  st.m_bRender = stats.hasRenderThread != 0;
+  st.m_bGpu = stats.gpuStageFrames != 0;
+  for (int32 i = 0; i < PORT_NUM_STAGES; i++) {
+    st.m_afCpuMs[i] =
+        (float)((double)ms_anWindowStageCycles[i] /
+                (double)CTimer::GetCyclesPerMillisecond() / frames);
+    st.m_afDraws[i] = (float)ms_anWindowStageDraws[i] / frames;
+    st.m_afRenderMs[i] =
+        (float)(Since(stats.renderStageNs[i], before.renderStageNs[i]) / 1e6 /
+                frames);
+    st.m_afGpuMs[i] =
+        gpuFrames ? (float)(Since(stats.gpuStageNs[i], before.gpuStageNs[i]) /
+                            1e6 / gpuFrames)
+                  : -1.0f;
+  }
+  st.m_bMade = true;
+}
+
+// the table: a stage a line, CPU (the main thread), RT (the render queue's
+// thread, where there's one), GPU (where the renderer times the stages) and
+// the draws; the most expensive render stage (not the update, which is the
+// game's own work, nor the present's wait) in yellow, and
+// the frame's totals under them
+void CPerfOverlay::DrawStages(float left, float right, float &y) {
+  const CPerfOverlayStages &st = ms_Stages;
+  Heading(left, right, y, "POV_STG", nullptr);
+  const float width = SCALE_HUD_X(PERF_OVERLAY_STAGE_NUMBER_WIDTH);
+  // the columns' right edges, from the right: the draws, the GPU, RT, CPU
+  const float drawsX = right;
+  const float gpuX = st.m_bGpu ? drawsX - width : drawsX;
+  const float renderX = st.m_bRender ? gpuX - width : gpuX;
+  const float cpuX = renderX - width;
+  Print(cpuX, y, Gxt("CPU", 0), LabelColour, true);
+  if (st.m_bRender)
+    Print(renderX, y, Gxt("RT", 0), LabelColour, true);
+  if (st.m_bGpu)
+    Print(gpuX, y, Gxt("GPU", 0), LabelColour, true);
+  Print(drawsX, y, TheText.Get("POV_SDR"), LabelColour, true);
+  y += SCALE_HUD_Y(PERF_OVERLAY_LINE_HEIGHT);
+
+  int32 worst = -1;
+  float worstMs = 0.0f, total[3] = {0.0f, 0.0f, 0.0f}, totalDraws = 0.0f;
+  for (int32 i = 0; i < PORT_NUM_STAGES; i++) {
+    float ms = st.m_afCpuMs[i];
+    if (st.m_bRender && st.m_afRenderMs[i] > ms)
+      ms = st.m_afRenderMs[i];
+    if (st.m_bGpu && st.m_afGpuMs[i] > ms)
+      ms = st.m_afGpuMs[i];
+    if (i != PORT_STAGE_UPDATE && i != PORT_STAGE_PRESENT && ms > worstMs) {
+      worstMs = ms;
+      worst = i;
+    }
+  }
+  char text[32];
+  for (int32 i = 0; i <= PORT_NUM_STAGES; i++) {
+    // the last line: the frame's (the stages' sums)
+    const bool sum = i == PORT_NUM_STAGES;
+    const CRGBA &colour = i == worst ? WarnColour : ValueColour;
+    const float cpu = sum ? total[0] : st.m_afCpuMs[i];
+    const float render = sum ? total[1] : st.m_afRenderMs[i];
+    const float gpu = sum ? total[2] : st.m_afGpuMs[i];
+    const float draws = sum ? totalDraws : st.m_afDraws[i];
+    Print(left, y, TheText.Get(sum ? "POV_FRM" : StageLabels[i]),
+          i == worst ? WarnColour : LabelColour, false);
+    snprintf(text, sizeof(text), "%.2f", cpu);
+    Print(cpuX, y, Gxt(text, 0), colour, true);
+    if (st.m_bRender) {
+      snprintf(text, sizeof(text), "%.2f", render);
+      Print(renderX, y, Gxt(text, 0), colour, true);
+    }
+    if (st.m_bGpu) {
+      if (gpu < 0.0f)
+        snprintf(text, sizeof(text), "-");
+      else
+        snprintf(text, sizeof(text), "%.2f", gpu);
+      Print(gpuX, y, Gxt(text, 0), colour, true);
+    }
+    Count(text, sizeof(text), draws);
+    Print(drawsX, y, Gxt(text, 0), colour, true);
+    if (!sum) {
+      total[0] += cpu;
+      total[1] += render;
+      total[2] += gpu > 0.0f ? gpu : 0.0f;
+      totalDraws += draws;
+    }
+    y += SCALE_HUD_Y(PERF_OVERLAY_LINE_HEIGHT);
+  }
 }
 
 void CPerfOverlay::EndMainWork() {
+  SetStage(PORT_STAGE_PRESENT); // stagetimes: the swap and the frame's wait
   if (!ms_bFrameTimed || !ms_bFrameStarted)
     return;
   PortRendererStats stats;
@@ -751,6 +1005,8 @@ void CPerfOverlay::Draw() {
       FrontEndMenuManager.m_bMenuActive)
     return;
   const bool detailed = level == PERF_OVERLAY_DETAILED && ms_bRowsCounted;
+  const bool stages = detailed && ms_Stages.m_bMade;
+  SetStage(PORT_STAGE_OVERLAY); // stagetimes: the overlay's own cost
 
   // the font's settings put back after: the HUD's are kept for what follows
   // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
@@ -795,6 +1051,8 @@ void CPerfOverlay::Draw() {
   float mainHeight = SCALE_HUD_Y(PERF_OVERLAY_PADDING);
   DrawMain(mainLeft + padding, mainRight - padding, mainHeight, detailed);
   float poolsHeight = SCALE_HUD_Y(PERF_OVERLAY_PADDING);
+  if (stages)
+    DrawStages(poolsLeft + padding, poolsRight - padding, poolsHeight);
   if (detailed)
     DrawPools(poolsLeft + padding, poolsRight - padding, poolsHeight);
   ms_bMeasuring = false;
@@ -818,6 +1076,8 @@ void CPerfOverlay::Draw() {
             mainY + SCALE_HUD_Y(PERF_OVERLAY_LINE_HEIGHT));
   DrawQuads();
   DrawMain(mainLeft + padding, mainRight - padding, mainY, detailed);
+  if (stages)
+    DrawStages(poolsLeft + padding, poolsRight - padding, poolsY);
   if (detailed)
     DrawPools(poolsLeft + padding, poolsRight - padding, poolsY);
   RenderFontBuffer();

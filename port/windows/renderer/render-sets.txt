@@ -66,6 +66,7 @@ rename PortRenderScaleEndScene
 rename PortRendererGetStats
 rename PortRendererStatsWanted
 rename PortRendererGetVideoMemory
+rename PortRendererStageMark
 rename RenderHorizon
 rename RpAnisotGetMaxSupportedMaxAnisotropy
 rename RpAnisotPluginAttach
@@ -249,6 +250,7 @@ function _PortRenderScaleEndScene PortRenderScaleEndScene
 function _PortRendererGetStats PortRendererGetStats
 function _PortRendererStatsWanted PortRendererStatsWanted
 function _PortRendererGetVideoMemory PortRendererGetVideoMemory
+function _PortRendererStageMark PortRendererStageMark
 # `shared X86 X64`: data of a renamed class that both sets use and the game sets, kept once, the D3D9 set's (RWMBR's
 # units leave it out under GTASA_RENDER_SET): the plain name and RWMBR's are that copy's (/alternatename)
 shared ?m_fDNBalanceParam@CCustomBuildingDNPipeline@@0MA ?m_fDNBalanceParam@CCustomBuildingDNPipeline@@0MA

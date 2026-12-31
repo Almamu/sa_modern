@@ -2059,9 +2059,19 @@ unsigned long long _rwD3D9StatDraws, _rwD3D9StatTriangles;
 
 #define D3D9_TIMER_FRAMES 4
 
+/* stagetimes: while the stages are wanted (PortRendererStatsWanted's 2), a
+   TIMESTAMP query at each stage's mark too (PortRendererStageMark), read with
+   the frame's: each stretch of the frame, from its start, through the marks,
+   to its end, is the stage its start entered (the first one's: the stage the
+   last frame ended in) */
 typedef struct D3D9TimerFrame {
   LPDIRECT3DQUERY9 disjoint, frequency, begin, end;
   RwBool issued;
+  LPDIRECT3DQUERY9 marks[PORT_STAGE_MARKS]; /* stagetimes */
+  RwBool staged;
+  RwUInt32 numMarks;
+  RwUInt8 first;
+  RwUInt8 stages[PORT_STAGE_MARKS];
 } D3D9TimerFrame;
 
 static D3D9TimerFrame TimerFrames[D3D9_TIMER_FRAMES];
@@ -2069,6 +2079,10 @@ static RwUInt32 TimerNext;
 static RwBool TimerTried, TimerOk, TimerOpen, TimerWanted;
 static RwUInt32 TimerGpuFrames;
 static unsigned long long TimerGpuFrameNs;
+static RwBool StageTried, StageOk, StageWanted; /* stagetimes */
+static RwUInt32 StageCurrent;
+static RwUInt32 TimerGpuStageFrames;
+static unsigned long long TimerGpuStageNs[PORT_NUM_STAGES];
 
 static void D3D9TimerRelease(void) {
   RwUInt32 i;
@@ -2089,10 +2103,79 @@ static void D3D9TimerRelease(void) {
       }
     }
     frame->issued = FALSE;
+    for (q = 0; q < PORT_STAGE_MARKS; q++) {
+      if (frame->marks[q] != NULL) {
+        IDirect3DQuery9_Release(frame->marks[q]);
+        frame->marks[q] = NULL;
+      }
+    }
+    frame->staged = FALSE;
   }
   TimerTried = FALSE;
   TimerOk = FALSE;
   TimerOpen = FALSE;
+  StageTried = FALSE;
+  StageOk = FALSE;
+}
+
+/* stagetimes: the marks' queries, made the first time the stages are wanted */
+static RwBool D3D9StageReady(void) {
+  RwUInt32 i, q;
+
+  if (!StageTried) {
+    StageTried = TRUE;
+    StageOk = TRUE;
+    for (i = 0; i < D3D9_TIMER_FRAMES && StageOk; i++) {
+      for (q = 0; q < PORT_STAGE_MARKS && StageOk; q++) {
+        StageOk = SUCCEEDED(IDirect3DDevice9_CreateQuery(
+            _RwD3DDevice, D3DQUERYTYPE_TIMESTAMP, &TimerFrames[i].marks[q]));
+      }
+    }
+    if (!StageOk) {
+      for (i = 0; i < D3D9_TIMER_FRAMES; i++) {
+        for (q = 0; q < PORT_STAGE_MARKS; q++) {
+          if (TimerFrames[i].marks[q] != NULL) {
+            IDirect3DQuery9_Release(TimerFrames[i].marks[q]);
+            TimerFrames[i].marks[q] = NULL;
+          }
+        }
+      }
+    }
+  }
+  return StageOk;
+}
+
+/* stagetimes: the frame's stages from its stamps, its frequency's ticks */
+static void D3D9StageRead(D3D9TimerFrame *frame, UINT64 frequency, UINT64 begin,
+                          UINT64 end) {
+  UINT64 stamps[PORT_STAGE_MARKS + 2];
+  unsigned long long ns[PORT_NUM_STAGES];
+  RwUInt32 i, count = frame->numMarks;
+
+  stamps[0] = begin;
+  for (i = 0; i < count; i++) {
+    if (IDirect3DQuery9_GetData(frame->marks[i], &stamps[i + 1],
+                                sizeof(stamps[i + 1]), 0) != S_OK) {
+      return;
+    }
+  }
+  stamps[count + 1] = end;
+  memset(ns, 0, sizeof(ns));
+  for (i = 0; i <= count; i++) {
+    RwUInt32 stage = i ? frame->stages[i - 1] : frame->first;
+
+    if (stamps[i + 1] < stamps[i]) {
+      return;
+    }
+    if (stage < PORT_NUM_STAGES) {
+      ns[stage] += (unsigned long long)((double)(stamps[i + 1] - stamps[i]) *
+                                        1e9 / (double)frequency);
+    }
+  }
+  for (i = 0; i < PORT_NUM_STAGES; i++) {
+    TimerGpuStageNs[i] += ns[i];
+  }
+  TimerGpuStageFrames++;
 }
 
 static RwBool D3D9TimerReady(void) {
@@ -2144,6 +2227,9 @@ static void D3D9TimerRead(D3D9TimerFrame *frame) {
     TimerGpuFrameNs =
         (unsigned long long)((double)(end - begin) * 1e9 / (double)frequency);
     TimerGpuFrames++;
+    if (frame->staged) {
+      D3D9StageRead(frame, frequency, begin, end); /* stagetimes */
+    }
   }
 }
 
@@ -2173,6 +2259,27 @@ static void D3D9TimerAfterPresent(void) {
   IDirect3DQuery9_Issue(frame->disjoint, D3DISSUE_BEGIN);
   IDirect3DQuery9_Issue(frame->begin, D3DISSUE_END);
   TimerOpen = TRUE;
+  /* stagetimes */
+  frame->staged = StageWanted && D3D9StageReady();
+  frame->numMarks = 0;
+  frame->first = (RwUInt8)StageCurrent;
+}
+
+/* stagetimes: the main thread draws, so the mark is the timestamp, issued in
+   its place among the draws */
+unsigned long long PortRendererStageMark(int stage) {
+  D3D9TimerFrame *frame = &TimerFrames[TimerNext];
+
+  if (stage < 0 || stage >= PORT_NUM_STAGES) {
+    return _rwD3D9StatDraws;
+  }
+  StageCurrent = (RwUInt32)stage;
+  if (TimerOpen && frame->staged && frame->numMarks < PORT_STAGE_MARKS) {
+    IDirect3DQuery9_Issue(frame->marks[frame->numMarks], D3DISSUE_END);
+    frame->stages[frame->numMarks] = (RwUInt8)stage;
+    frame->numMarks++;
+  }
+  return _rwD3D9StatDraws;
 }
 
 void PortRendererGetStats(PortRendererStats *stats) {
@@ -2182,9 +2289,14 @@ void PortRendererGetStats(PortRendererStats *stats) {
   stats->triangles = _rwD3D9StatTriangles;
   stats->gpuFrames = TimerGpuFrames;
   stats->gpuFrameNs = TimerGpuFrameNs;
+  stats->gpuStageFrames = TimerGpuStageFrames; /* stagetimes */
+  memcpy(stats->gpuStageNs, TimerGpuStageNs, sizeof(TimerGpuStageNs));
 }
 
-void PortRendererStatsWanted(int wanted) { TimerWanted = wanted != 0; }
+void PortRendererStatsWanted(int wanted) {
+  TimerWanted = wanted != 0;
+  StageWanted = wanted >= 2; /* stagetimes */
+}
 
 /* the GPU's memory: Direct3D 9 can't tell what's in use, and its total is
    only approximated by the texture memory the device says is available

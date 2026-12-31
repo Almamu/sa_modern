@@ -2426,7 +2426,11 @@ The port's runs skip the start-up selection window (`GTASA_PORT_SELECT=skip`, #4
   Idle's phases (CTimer and the per-frame inits, `CGame::Process`, the audio, the render list and PreRender, the scene
   to `Render2dStuff`, the menu and fades, `DoRWStuffEndOfFrame`, the main loop), the main thread's CPU time, its waits
   on the render queue's thread and the CD stream (`$GTASA_PORT_RATE`'s counters), the cars and peds, and the render
-  queue's commands of each type. The hook also holds the wanted level at 0: a new game's player in the still-locked
+  queue's commands of each type. `$GTASA_SCENE_BENCH_STAGES` (stagetimes, `bench.py run --stages`) times the render
+  stages as the detailed performance overlay does (docs/settings.md's `PerfOverlay`), with the overlay off, and adds
+  them after an `S`: each stage's main thread ms in the frame, the render queue's thread's ms and the GPU's ms since
+  the last line (the GPU's a total over the frames it timed since, then their count) and the frame's draws in it;
+  `bench.py report` shows each scene's stages. The hook also holds the wanted level at 0: a new game's player in the still-locked
   San Fierro or Las Venturas got four stars and was killed by the police, and the hospital far off unloaded the scene.
   The Windows exes write the same lines (perfwin1, `bench.py run --ssh`): the stamps by QueryPerformanceCounter, the
   main thread's CPU by QueryThreadCycleTime (its TSC cycles at the TSC's rate), the CD stream's waits 0 (PC's

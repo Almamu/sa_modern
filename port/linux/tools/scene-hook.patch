@@ -25,10 +25,10 @@ index fc0ed2a71..6c899b2b8 100644
    return 1;
  }
 diff --git a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
-index 1ceaf9494..f221e33be 100644
+index 61a76f168..49609ad51 100644
 --- a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
 +++ b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
-@@ -223,6 +223,8 @@ struct RenderQueue {
+@@ -266,6 +266,8 @@ struct RenderQueue {
      Reserve(RQ_FREE_AFTER_APPLY);
    }
    void QueueCommand(RQCommand cmd) {
@@ -38,7 +38,7 @@ index 1ceaf9494..f221e33be 100644
      *(RQCommand *)mainWorkPointer = cmd;
      mainWorkPointer += sizeof(RQCommand);
 diff --git a/port/linux/renderer/glue/rwmbr_gl.cpp b/port/linux/renderer/glue/rwmbr_gl.cpp
-index 79e9bbc0a..174544a4a 100644
+index 7971f4c7d..6e200b352 100644
 --- a/port/linux/renderer/glue/rwmbr_gl.cpp
 +++ b/port/linux/renderer/glue/rwmbr_gl.cpp
 @@ -364,7 +364,7 @@ void PortRendererBindBackBuffer() {
@@ -116,21 +116,22 @@ index b8919600a..dc1ac806a 100644
        CPad::GetPad(0)->GetLeftMouseButtonJustDown() ||
        CPad::GetPad(0)->GetReturnJustDown() ||
 diff --git a/src/Game/Core/Game.cpp b/src/Game/Core/Game.cpp
-index e6ccce250..d06fa60a6 100644
+index e6ccce250..2db579fa6 100644
 --- a/src/Game/Core/Game.cpp
 +++ b/src/Game/Core/Game.cpp
-@@ -118,7 +118,10 @@
+@@ -118,7 +118,11 @@
  #include "ropes.h"
  #include "user.h"
  #include "zones.h"
-+#include <stdio.h> // the scene hook's
++#include "PerfOverlay.h" // the scene hook's: the bench's render stages
++#include <stdio.h>        // the scene hook's
 +#include <stdlib.h>
  #include <string.h>
 +#include <time.h>
  #include <vector>
  
  #include "../Renderer/StencilShadows.h"
-@@ -503,6 +506,22 @@ void CGame::InitialiseWhenRestarting() {
+@@ -503,6 +507,22 @@ void CGame::InitialiseWhenRestarting() {
  
      if (CGenericGameStorage::GenericLoad(bWrongVersion)) {
        CTrain::InitTrains();
@@ -153,7 +154,7 @@ index e6ccce250..d06fa60a6 100644
      } else {
        int i;
        const int WaitLoopNumIterations = 50;
-@@ -542,6 +561,68 @@ void CGame::InitialiseWhenRestarting() {
+@@ -542,6 +562,68 @@ void CGame::InitialiseWhenRestarting() {
    D3DPoolsSetEnabled(1);
  }
  
@@ -222,7 +223,7 @@ index e6ccce250..d06fa60a6 100644
  void CGame::Process() {
    uint32 millisecondTimer;
  
-@@ -557,6 +638,13 @@ void CGame::Process() {
+@@ -557,6 +639,13 @@ void CGame::Process() {
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds();
    CStreaming::Update();
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -236,7 +237,7 @@ index e6ccce250..d06fa60a6 100644
  
    CCutsceneMgr::Update();
  
-@@ -606,6 +694,8 @@ void CGame::Process() {
+@@ -606,6 +695,8 @@ void CGame::Process() {
        CPopulation::Update(true);
        millisecondTimer =
            CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -245,7 +246,7 @@ index e6ccce250..d06fa60a6 100644
      } else {
        CPopulation::Update(false);
      }
-@@ -713,6 +803,808 @@ void CGame::Process() {
+@@ -713,6 +804,844 @@ void CGame::Process() {
    }
  
    CWaterLevel::PreRenderWater();
@@ -869,6 +870,14 @@ index e6ccce250..d06fa60a6 100644
 +    // its waits on the render queue and the CD stream, and the commands queued;
 +    // then "bench done" in $GTASA_SCENE_READY
 +#if defined(PLATFORM_LINUX) || defined(_WIN32)
++    // $GTASA_SCENE_BENCH_STAGES (bench.py run --stages): the render stages
++    // timed from the start (CPerfOverlay's, the overlay off), each line's
++    // after an "S": each stage's main thread ms in the frame, the render
++    // queue's thread's ms and the GPU's since the last line (the GPU's of the
++    // frames it timed since, and their count), and the frame's draws
++    static const bool benchStages = getenv("GTASA_SCENE_BENCH_STAGES") != NULL;
++    if (benchStages)
++      CPerfOverlay::SetStagesWanted(true);
 +    if (const char *benchPath = getenv("GTASA_SCENE_BENCH")) {
 +#if defined(PLATFORM_LINUX)
 +      extern unsigned long long portRateQueueWait, portRateCdWait,
@@ -891,6 +900,7 @@ index e6ccce250..d06fa60a6 100644
 +      static uint32 benchStartMs;
 +      static unsigned long long lastStart, lastStamp1, lastCpu, lastQueue,
 +          lastCd, lastCdBytes, lastCommands[64];
++      static PortRendererStats lastStages;
 +      static unsigned lastCdReads;
 +      if (readyAt >= 0 && benchLeft == -1) {
 +        const char *f = getenv("GTASA_SCENE_BENCH_FRAMES");
@@ -907,7 +917,10 @@ index e6ccce250..d06fa60a6 100644
 +          fprintf(bench, "# frame wall_ms timer_ms process_ms audio_ms "
 +                         "prerender_ms scene_ms other_ms present_ms loop_ms "
 +                         "cpu_ms queuewait_ms cdwait_ms cdreads cdkb "
-+                         "vehicles peds commands[64]\n");
++                         "vehicles peds commands[64]%s\n",
++                  benchStages ? " S cpu_ms[14] rt_ms[14] gpu_ms[14] "
++                                "gpu_frames draws[14]"
++                              : "");
 +      }
 +#if defined(_WIN32)
 +      BenchD3D9Rehook();
@@ -933,6 +946,9 @@ index e6ccce250..d06fa60a6 100644
 +      unsigned long long cpu = (unsigned long long)(cycles / tscPerNs);
 +#endif
 +      unsigned long long *t = gBenchStamp;
++      PortRendererStats nowStages;
++      if (benchStages)
++        PortRendererGetStats(&nowStages);
 +      if (bench && benchLeft > 0 && lastStart) {
 +        // the last frame: stamps 0 and 1 kept from its hook (this frame's
 +        // have replaced them), 2 to 7 still its own; its length to this
@@ -956,6 +972,25 @@ index e6ccce250..d06fa60a6 100644
 +        for (int i = 0; i < 64; i++)
 +          fprintf(bench, " %llu", gBenchD3D9[i] - lastD3D9[i]);
 +#endif
++        if (benchStages) {
++          float cpuMs[PORT_NUM_STAGES];
++          uint32 draws[PORT_NUM_STAGES];
++          CPerfOverlay::GetLastFrameStages(cpuMs, draws);
++          fprintf(bench, " S");
++          for (int i = 0; i < PORT_NUM_STAGES; i++)
++            fprintf(bench, " %.3f", cpuMs[i]);
++          for (int i = 0; i < PORT_NUM_STAGES; i++)
++            fprintf(bench, " %.3f",
++                    (nowStages.renderStageNs[i] - lastStages.renderStageNs[i]) /
++                        1e6);
++          for (int i = 0; i < PORT_NUM_STAGES; i++)
++            fprintf(bench, " %.3f",
++                    (nowStages.gpuStageNs[i] - lastStages.gpuStageNs[i]) / 1e6);
++          fprintf(bench, " %u",
++                  nowStages.gpuStageFrames - lastStages.gpuStageFrames);
++          for (int i = 0; i < PORT_NUM_STAGES; i++)
++            fprintf(bench, " %u", (unsigned)draws[i]);
++        }
 +        fprintf(bench, "\n");
 +        if (--benchLeft == 0 ||
 +            (benchMs > 0 && CTimer::m_snTimeInMilliseconds - benchStartMs >=
@@ -971,6 +1006,8 @@ index e6ccce250..d06fa60a6 100644
 +          }
 +        }
 +      }
++      if (benchStages)
++        lastStages = nowStages;
 +      lastStart = t[0];
 +      lastStamp1 = t[1];
 +      lastCpu = cpu;
@@ -1081,10 +1118,10 @@ index fccae18e8..cb85c4872 100644
      m_eProcLevel = m_eProcLevelToForce;
  }
 diff --git a/src/Game/Core/Main.cpp b/src/Game/Core/Main.cpp
-index 0d413808f..82900cb24 100644
+index ce422bfcd..455afa434 100644
 --- a/src/Game/Core/Main.cpp
 +++ b/src/Game/Core/Main.cpp
-@@ -1067,7 +1067,27 @@ void FrontendIdle() {
+@@ -1087,7 +1087,27 @@ void FrontendIdle() {
    DoRWStuffEndOfFrame();
  }
  
@@ -1112,7 +1149,7 @@ index 0d413808f..82900cb24 100644
    // A fix of PC's own frame pacing (#4932, GTA_FIXES: docs/decompiling.md).
    // GetCurrentTimeInMilleseconds is the time since the last CTimer::Update, not
    // a clock, so PC's test below compares it with the previous frame's length:
-@@ -1090,12 +1110,15 @@ void Idle(void *param) {
+@@ -1110,12 +1130,15 @@ void Idle(void *param) {
  
    CPointLights::InitForFrame();
  
@@ -1128,7 +1165,7 @@ index 0d413808f..82900cb24 100644
  
    if (param == nullptr)
      return;
-@@ -1124,6 +1147,7 @@ void Idle(void *param) {
+@@ -1144,6 +1167,7 @@ void Idle(void *param) {
      CPerfOverlay::EndShadowMap();
  
      CMirrors::BeforeMainRender();
@@ -1136,15 +1173,15 @@ index 0d413808f..82900cb24 100644
  
      // Render Scale (#5816, Frontend_PC.cpp's GetRenderScale): the 3D scene from
      // its clear to the motion blur at the setting's scale times the screen's
-@@ -1184,6 +1208,7 @@ void Idle(void *param) {
-       PortRenderScaleEndScene();
+@@ -1208,6 +1232,7 @@ void Idle(void *param) {
  
+     CPerfOverlay::SetStage(PORT_STAGE_HUD); // stagetimes
      Render2dStuff();
 +    BENCH_STAMP(5);
    } else {
+     CPerfOverlay::SetStage(PORT_STAGE_HUD); // stagetimes: the menu's frame
      // F12's screenshot (#5829): with Render Scale above 1, the menu or the dark
-     // screen drawn at the scene's size
-@@ -1223,7 +1248,9 @@ void Idle(void *param) {
+@@ -1248,7 +1273,9 @@ void Idle(void *param) {
    // not PC's (#6075): the performance overlay, over everything during play
    CPerfOverlay::Draw();
  
@@ -1413,7 +1450,7 @@ index 9d401e5b5..bd16036db 100644
                !FrontEndMenuManager.WantsToLoad) {
              break;
 diff --git a/src/RenderWare/driver/d3d9/d3d9device.c b/src/RenderWare/driver/d3d9/d3d9device.c
-index 37b286612..9111b428e 100644
+index 99de293c4..a8ec41b79 100644
 --- a/src/RenderWare/driver/d3d9/d3d9device.c
 +++ b/src/RenderWare/driver/d3d9/d3d9device.c
 @@ -329,6 +329,444 @@ static RwBool D3D9DeviceSystemOpen(void *out __RWUNUSED__,

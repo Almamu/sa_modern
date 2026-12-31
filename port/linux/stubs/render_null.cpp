@@ -958,6 +958,7 @@ extern "C" void PortRendererGetStats(PortRendererStats *stats) {
   stats->renderer = "null";
 }
 extern "C" void PortRendererStatsWanted(int) {}
+extern "C" unsigned long long PortRendererStageMark(int) { return 0; }
 extern "C" void PortRendererGetVideoMemory(unsigned long long *used,
                                            unsigned long long *total) {
   *used = *total = 0;

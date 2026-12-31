@@ -76,6 +76,8 @@ struct Frame {
   // map's caster passes' marks
   bool timed;
   unsigned shadowMarks;
+  // stagetimes: and the stages' marks (after the shadow map's)
+  RQStageFrame stages;
 };
 
 bool trace;
@@ -360,7 +362,10 @@ void BeginCommandBuffer(Frame &frame) {
 // slot is read when it comes round again, after its fence: the results are
 // there, so nothing waits. A queue family without timestamps times nothing.
 
-const unsigned TIMER_QUERIES = 2 + 2 * TIMER_SHADOW_PASSES; // a frame's
+// stagetimes: and each stage's mark of the detailed overlay (rqGpuMark's
+// RQGM_Stage), after the shadow map's, read with the frame's
+const unsigned TIMER_STAGE_BASE = 2 + 2 * TIMER_SHADOW_PASSES;
+const unsigned TIMER_QUERIES = TIMER_STAGE_BASE + PORT_STAGE_MARKS; // a frame's
 VkQueryPool timerPool;
 bool timerTried;
 
@@ -391,7 +396,7 @@ void TimerRead(Frame &frame) {
   if (!frame.timed)
     return;
   frame.timed = false;
-  uint64_t stamps[TIMER_QUERIES] = {};
+  uint64_t stamps[TIMER_STAGE_BASE] = {};
   unsigned count = 2 + frame.shadowMarks;
   if (vkGetQueryPoolResults(device, timerPool, TimerQueryBase(), count,
                             sizeof(stamps), stamps, sizeof(uint64_t),
@@ -408,12 +413,26 @@ void TimerRead(Frame &frame) {
             (unsigned long long)((stamps[3 + i] - stamps[2 + i]) * period);
     RQStatsGpuShadow(shadow);
   }
+  // stagetimes: the marks' stamps, a range of their own (the shadow map's
+  // unused queries before them aren't available)
+  if (frame.stages.timed) {
+    uint64_t marks[PORT_STAGE_MARKS];
+    if (!frame.stages.count ||
+        vkGetQueryPoolResults(
+            device, timerPool, TimerQueryBase() + TIMER_STAGE_BASE,
+            frame.stages.count, sizeof(marks), marks, sizeof(uint64_t),
+            VK_QUERY_RESULT_64_BIT) == VK_SUCCESS)
+      RQStatsGpuStages(frame.stages, stamps[0],
+                       (const unsigned long long *)marks, stamps[1], period);
+    frame.stages.timed = false;
+  }
 }
 
 // the frame's first timestamp, its queries reset first (outside a rendering)
 void TimerBegin(Frame &frame) {
   frame.shadowMarks = 0;
   frame.timed = RQStatsWanted() && TimerReady();
+  frame.stages.Begin(frame.timed); // stagetimes
   if (!frame.timed)
     return;
   vkCmdResetQueryPool(frame.cmd, timerPool, TimerQueryBase(), TIMER_QUERIES);
@@ -462,6 +481,18 @@ void TimerShadowMark(RQGpuMark mark) {
                             : VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                       timerPool, TimerQueryBase() + 2 + frame.shadowMarks);
   frame.shadowMarks++;
+}
+
+// stagetimes: a stage's mark (rqGpuMark's RQGM_Stage), at most
+// PORT_STAGE_MARKS a frame
+void TimerStageMark(unsigned stage) {
+  Cmd();
+  Frame &frame = frames[frameIndex];
+  const int index = frame.stages.Mark(stage);
+  if (index >= 0)
+    vkCmdWriteTimestamp(frame.cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                        timerPool,
+                        TimerQueryBase() + TIMER_STAGE_BASE + (unsigned)index);
 }
 
 VkSampler MakeSampler(VkFilter filter) {
@@ -3148,5 +3179,10 @@ void RQ_Command_rqDebugMarker(char *&qData) {}
 
 // #6075: the performance overlay's GPU mark
 void RQ_Command_rqGpuMark(char *&qData) {
-  vk::TimerShadowMark((RQGpuMark)RQ_PopFromQueue<unsigned int>(qData));
+  const unsigned mark = RQ_PopFromQueue<unsigned int>(qData);
+  const int stage = RQStageOfMark(mark); // stagetimes
+  if (stage >= 0)
+    vk::TimerStageMark((unsigned)stage);
+  else
+    vk::TimerShadowMark((RQGpuMark)mark);
 }

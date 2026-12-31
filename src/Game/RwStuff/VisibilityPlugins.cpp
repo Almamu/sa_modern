@@ -5,6 +5,7 @@
 #include "../Core/Game.h"
 #include "../Core/ModelIndices.h"
 #include "../Core/PS2Assets.h"
+#include "../Core/PerfOverlay.h" // stagetimes: the render stages
 #include "../Core/World.h"
 #include "../FrontEnd/Frontend.h"
 #include "../Maths/Maths.h"
@@ -1285,8 +1286,17 @@ void CVisibilityPlugins::RenderOrderedList(CLinkList<AlphaObjectInfo> &list) {
   CLink<AlphaObjectInfo> *pLink;
 
   for (pLink = list.GetLast()->GetPrevious(); pLink != list.GetFirst();
-       pLink = pLink->GetPrevious())
+       pLink = pLink->GetPrevious()) {
+    // not PC's (stagetimes): the detailed overlay's render stages, a vehicle
+    // or a ped of the list the peds' and vehicles', the rest the list's
+    if (CPerfOverlay::StagesOn())
+      CPerfOverlay::SetEntityStage(
+          pLink->item.RenderFn == RenderEntity
+              ? CPerfOverlay::StageOfEntity(
+                    static_cast<CEntity *>(pLink->item.pObj))
+              : -1);
     pLink->item.RenderFn(pLink->item.pObj, pLink->item.dist);
+  }
 }
 
 void CVisibilityPlugins::RenderFadingEntities() {

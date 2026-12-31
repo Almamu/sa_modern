@@ -1117,7 +1117,9 @@ void PortRendererVideoMemory(unsigned long long *used,
 }
 
 // #6075: the performance overlay's GPU mark: Metal times the frame's command
-// buffer only, not the shadow map's passes in it
+// buffer only, not the shadow map's passes in it. stagetimes: nor its stages
+// (Apple's GPUs sample counters only at an encoder's boundaries, and a stage
+// is drawn inside one): only the queue's thread's time in each is counted
 void RQ_Command_rqGpuMark(char *&qData) {
-  RQ_PopFromQueue<unsigned int>(qData);
+  RQStageOfMark(RQ_PopFromQueue<unsigned int>(qData));
 }

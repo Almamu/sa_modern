@@ -105,6 +105,53 @@ void RQStats::GpuShadow(unsigned long long shadowNs) {
   __atomic_add_fetch(&gpuShadowFrames, 1u, __ATOMIC_RELEASE);
 }
 
+// stagetimes: the queue's thread enters a stage (rqGpuMark's RQGM_Stage): the
+// stretch since its last mark, less what it slept in it, is the last stage's
+void RQStats::StageRun(unsigned stage) {
+  const unsigned long long now = RQ_Nanoseconds();
+  const unsigned long long idle = __atomic_load_n(&idleNs, __ATOMIC_RELAXED);
+  if (runStageAt && runStage < PORT_NUM_STAGES) {
+    const unsigned long long spent = now - runStageAt;
+    const unsigned long long slept = idle - runIdleAt;
+    if (spent > slept)
+      __atomic_add_fetch(&renderStageNs[runStage], spent - slept,
+                         __ATOMIC_RELAXED);
+  }
+  runStage = stage;
+  runStageAt = now;
+  runIdleAt = idle;
+}
+
+bool RQStageFrame::Begin(bool frameTimed) {
+  count = 0;
+  first = renderQueue ? (unsigned char)renderQueue->stats.runStage : 0;
+  timed = frameTimed && RQStatsStagesWanted();
+  return timed;
+}
+
+void RQStatsGpuStages(const RQStageFrame &frame, unsigned long long begin,
+                      const unsigned long long *marks, unsigned long long end,
+                      double nsPerTick) {
+  if (!renderQueue || !frame.timed)
+    return;
+  RQStats &stats = renderQueue->stats;
+  unsigned long long ns[PORT_NUM_STAGES] = {};
+  unsigned long long from = begin;
+  for (unsigned i = 0; i <= frame.count; i++) {
+    const unsigned long long to = i < frame.count ? marks[i] : end;
+    if (to < from)
+      return; // out of order: the frame left out
+    const unsigned stage = i ? frame.stages[i - 1] : frame.first;
+    if (stage < PORT_NUM_STAGES)
+      ns[stage] += (unsigned long long)((to - from) * nsPerTick);
+    from = to;
+  }
+  for (unsigned s = 0; s < PORT_NUM_STAGES; s++)
+    if (ns[s])
+      __atomic_add_fetch(&stats.gpuStageNs[s], ns[s], __ATOMIC_RELAXED);
+  __atomic_add_fetch(&stats.gpuStageFrames, 1u, __ATOMIC_RELEASE);
+}
+
 void RQStats::PipelineLookup(bool found) {
   __atomic_add_fetch(&pipelineLookups, 1ull, __ATOMIC_RELAXED);
   if (!found)
