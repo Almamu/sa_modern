@@ -1628,6 +1628,19 @@ the radio follow. PC's bank and track loaders and its Vorbis decoder are generic
   the radio's track running on, and 0.3 s after the sink (the watcher tries once a second) 23 buffers get their
   sources and the sound plays. The movies' own device still fails without an output, and they play on the monotonic
   clock (below). `ALSOFT_DRIVERS=null` runs the game silently with a device, as before.
+  **A device that opens and then fails** (#6220): an output `alcOpenDevice` opens but that can't play (on a laptop,
+  WASAPI's `IAudioClient::Initialize` failing with 0x80070651, "device removed", for broken speakers) failed its
+  context, and the device was kept without one: the game crashed as above on the ports, and on Windows PC's
+  `checkDirectSound` (osw.cpp, through the movies' device) showed WIN_NSC's "cannot find Audio card installed" box and
+  quit. Such a device is closed now and the game's starts without an output, as when there is none; the watcher tries
+  the default output once a second for 10 s, then every 5 s (OpenAL Soft prints its error at each failed try), and
+  `checkDirectSound`'s failure is logged instead of ending the start. The player is told once, by a help message in
+  play (FES_NAD, "No audio device could be opened: playing without sound.", in all five languages from sa_data_files):
+  `CAudioEngine::Service` sets it after the HUD has been free for 3 s (no menu, cutscene, fade or help message of the
+  game's own), and sets it again if a script's message takes its place before it's drawn. OpenAL Soft's own null
+  backend can't stand in for the failed device: it picks one playback backend for the process. Checked on Linux with
+  an ALSA PCM that opens and fails `hw_params` (a `plug` to `null` in DSD format: `alcCreateContext` fails with
+  `ALC_INVALID_DEVICE`, as on the laptop), and on the laptop's real endpoint.
   **The exit doesn't wait on a stuck try** (#5859): with ALSA's PipeWire plugin as the default PCM and no PipeWire
   running, about one `snd_pcm_open` in a thousand never returns (it waits in `pw_thread_loop_stop`), and the game's
   exit, which joined the watcher, waited on it forever. The exit now waits at most 2 s for the watcher, then leaves it
