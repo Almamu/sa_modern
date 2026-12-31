@@ -8012,3 +8012,26 @@ void CVehicle::SetVehicleCreatedBy(Int32 NewVehicleCreatedBy) {
     CCarCtrl::UpdateCarCount(this, false);
   }
 }
+
+// CAutomobile::GetCarRoll's sum, PC's: it reads only the matrix (#6188)
+float CVehicle::GetMatrixRoll() {
+  float fRoll = GetMatrix().GetRight().Magnitude2D();
+
+  if (GetMatrix().GetUp().z < 0.0f)
+    fRoll *= -1.0f;
+
+  fRoll = CMaths::ATan2(GetMatrix().GetRight().z, fRoll);
+  fRoll = RADTODEG(fRoll);
+
+  return fRoll;
+}
+
+// CAutomobile::GetCarPitch's sum, PC's: it reads only the matrix (#6188)
+float CVehicle::GetMatrixPitch() {
+  float fPitch = GetMatrix().GetForward().Magnitude2D();
+
+  if (GetMatrix().GetUp().z < 0.0f)
+    fPitch *= -1.0f;
+
+  return CMaths::ATan2(GetMatrix().GetForward().z, fPitch);
+}

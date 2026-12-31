@@ -1916,12 +1916,11 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
   case COMMAND_GET_CAR_PITCH:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    // PC took any vehicle as a CAutomobile; GetCarPitch reads only the
-    // vehicle's matrix, but it is CAutomobile's. A vehicle not built on one
-    // gives 0 now, level (#6188)
-    temp_float = 0.0f;
-    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-      temp_float = RADTODEG(AsAutomobile(pVehicle)->GetCarPitch());
+    // PC took any vehicle as a CAutomobile for GetCarPitch, which reads only
+    // the vehicle's matrix, so a bike's, boat's or train's pitch was right. It
+    // comes from CVehicle's own copy of the sum now, with no cast, for every
+    // vehicle (#6188)
+    temp_float = RADTODEG(pVehicle->GetMatrixPitch());
     if (temp_float < 0.0f)
       temp_float += 360.0f;
     if (temp_float > 360.0f)

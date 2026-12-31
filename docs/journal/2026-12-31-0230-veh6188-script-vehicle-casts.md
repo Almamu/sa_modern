@@ -17,11 +17,13 @@ train got `CAutomobile`'s members written or read at their offsets. `grep` of `s
   reached `CTrain::OpenDoor` through the vtable on PC, so a train's front doors moved. They still do, through the
   train's own `OpenDoor` (which tests its own frame), without the car-node read (`m_aCarNodes` at +0x648 is inside a
   train's `Door[]`). A boat's `OpenDoor` is CVehicle's empty one, and a bike's doors are all missing, as on PC.
-- **Reads** on a vehicle not built on `CAutomobile`: `GET_DOOR_ANGLE_RATIO`, `GET_CAR_PITCH`, `GET_CAR_ROLL` and
-  `GET_CAR_MOVING_COMPONENT_OFFSET` give 0.0; `IS_CAR_DOOR_DAMAGED` and `IS_CAR_TYRE_BURST` (boat, train) fail.
-  `GetCarPitch` and `GetCarRoll` read only the matrix, so PC's value on a bike was the bike's real pitch and roll; they
-  give 0 now as the issue asked (no PC script calls them on anything but cars and planes). If a real value is wanted,
-  the matrix's pitch can be worked out for every vehicle.
+- **Reads** on a vehicle not built on `CAutomobile`: `GET_DOOR_ANGLE_RATIO` and `GET_CAR_MOVING_COMPONENT_OFFSET`
+  give 0.0; `IS_CAR_DOOR_DAMAGED` and `IS_CAR_TYRE_BURST` (boat, train) fail.
+- **`GET_CAR_PITCH` and `GET_CAR_ROLL` give the real pitch and roll of any vehicle**: the user's choice, made after
+  #6194 had merged with them giving 0 on a non-automobile, so it came in a follow-up pull request. `CAutomobile::GetCarPitch` and `GetCarRoll` read only the matrix, so PC's values on a bike, boat or
+  train were already right, through the cast. Their sums are CVehicle's now (`GetMatrixPitch`, `GetMatrixRoll`, the
+  same operations), `CAutomobile`'s two call them (their only callers were these commands), and the commands call
+  them on any vehicle with no cast.
 - Every command still reads all its parameters. Each fix has a comment saying what PC did. Nothing touched is saved.
   Android has the same code; no other source was used.
 - The commands: `POP_CAR_DOOR`, `FIX_CAR_DOOR`, `OPEN_CAR_DOOR`, `GET_CAR_ROLL` (script9.cpp); `POP_CAR_BOOT`,
@@ -54,6 +56,8 @@ train got `CAutomobile`'s members written or read at their offsets. `grep` of `s
     door angle read 1.0 and its door read as damaged.
   - Here: no crash on those four, nothing written but a bike's own respray flag and traction and a train's door angle
     (the same bytes as main), and the reads 0 or false. Both runs the same.
+  - After the pitch and roll change, those two commands again on all nine vehicles, each tilted first by a
+    different rotation: every value main's, bit for bit, the bike's, BMX's, boat's and train's included.
   - The car, plane, heli, quad and monster truck results (145 a run) are main's, line for line.
   - `POP_CAR_BOOT` on the plane, heli and monster truck crashes on main and here: `PopBoot` makes a matrix of
     `m_aCarNodes[CAR_BOOT]`, which those models don't have. A vehicle built on CAutomobile is left as it was; it's for
