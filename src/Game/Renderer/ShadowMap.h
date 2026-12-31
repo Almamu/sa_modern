@@ -112,6 +112,10 @@ private:
   static void RenderStaticCasters();
   static void GatherDrawn();
   static bool IsDrawnNow(CEntity *pEntity);
+  static void FindPairedTimeModels();
+  static int CompareModelIndices(const void *a, const void *b);
+  static bool IsPairedTimeModel(int32 modelIndex);
+  static bool IsCasterModel(CEntity *pEntity);
   static void RenderCasterList(CPtrNode *pNode);
   static void RenderCasters(const CVector &toLight);
   static bool IsPlayerCaster(CEntity *pEntity);
@@ -182,4 +186,10 @@ private:
   static float ms_aInstanceMatrices[MAX_INSTANCES][16];
   static CEntity *ms_apDrawn[]; // the render lists' entities (GatherDrawn)
   static int32 ms_nDrawn;
+  // the timed models that another one's CTimeInfo names as its other time
+  // model (a day or night swap's second half), sorted (FindPairedTimeModels);
+  // -1 until they're found
+  static constexpr int32 MAX_PAIRED_TIME_MODELS = 1024;
+  static int16 ms_anPairedTimeModels[MAX_PAIRED_TIME_MODELS];
+  static int32 ms_nPairedTimeModels;
 };

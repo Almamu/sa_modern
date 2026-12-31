@@ -5,6 +5,7 @@
 // PortShadowMapSupported with FALSE, and High draws Medium's shadows there.
 // Real names unknown: new
 #include "ShadowMap.h"
+#include "../Control/tag.h"
 #include "../Core/Camera.h"
 #include "../Core/Entity.h"
 #include "../Core/Game.h"
@@ -14,6 +15,7 @@
 #include "../Core/player.h"
 #include "../Maths/Maths.h"
 #include "../ModelInfo/ModelInfo.h"
+#include "../ModelInfo/TimeModelInfo.h"
 #include "../Objects/Object.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PlayerPed.h"
@@ -190,6 +192,8 @@ float CShadowMap::ms_aInstanceMatrices[MAX_INSTANCES][16];
 CEntity *CShadowMap::ms_apDrawn[MAX_VISIBLE_ENTITY_PTRS + MAX_VISIBLE_LOD_PTRS +
                                 MAX_VISIBLE_SUPERLOD_PTRS];
 int32 CShadowMap::ms_nDrawn;
+int16 CShadowMap::ms_anPairedTimeModels[MAX_PAIRED_TIME_MODELS];
+int32 CShadowMap::ms_nPairedTimeModels = -1;
 
 RwCamera *CShadowMap::CreateMapCamera(float half, float depth) {
   RwCamera *camera = RwCameraCreate();
@@ -545,13 +549,82 @@ bool CShadowMap::IsDrawnNow(CEntity *pEntity) {
                  CompareEntityPointers) != nullptr;
 }
 
+// the second halves of the day and night swaps: CFileLoader::LoadTimeObject
+// gives the first of a pair loaded (its name's "_dy" or "_nt" swapped,
+// CTimeInfo::FindOtherTimeModel) the second's index, and leaves the second's
+// at -1. Found once, when the map is first drawn (every model is loaded then)
+void CShadowMap::FindPairedTimeModels() {
+  ms_nPairedTimeModels = 0;
+  for (int32 i = 0; i < NUM_MODEL_INFOS; i++) {
+    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(i);
+    CTimeInfo *pTimeInfo = pModelInfo ? pModelInfo->GetTimeInfo() : nullptr;
+    if (pTimeInfo && pTimeInfo->GetOtherTimeModel() != -1 &&
+        ms_nPairedTimeModels < MAX_PAIRED_TIME_MODELS)
+      ms_anPairedTimeModels[ms_nPairedTimeModels++] =
+          static_cast<int16>(pTimeInfo->GetOtherTimeModel());
+  }
+  qsort(ms_anPairedTimeModels, ms_nPairedTimeModels, sizeof(int16),
+        CompareModelIndices);
+}
+
+int CShadowMap::CompareModelIndices(const void *a, const void *b) {
+  return *static_cast<const int16 *>(a) - *static_cast<const int16 *>(b);
+}
+
+bool CShadowMap::IsPairedTimeModel(int32 modelIndex) {
+  if (ms_nPairedTimeModels < 0)
+    FindPairedTimeModels();
+  const int16 key = static_cast<int16>(modelIndex);
+  return bsearch(&key, ms_anPairedTimeModels, ms_nPairedTimeModels,
+                 sizeof(int16), CompareModelIndices) != nullptr;
+}
+
+// whether a building's, a dummy's or an object's model casts into the map.
+// PC's own casters: its real-time shadows are the peds' and the cutscene
+// objects' (RealTimeShadow.cpp), and its stencil shadows the vehicles' and the
+// buildings' and objects' with a shadow mesh in their collision, of a plain
+// atomic model (MI_TYPE_ATOMIC: never a timed one), not a procedural object
+// (StencilShadows.cpp's CStencilShadows__ListEntities). The map takes every
+// model, so it keeps the timed buildings, and leaves out what PC's never had
+// to: no IDE flag says a model doesn't cast. The entity flag bDontCastShadowsOn
+// (the IDE's 0x80, and every big building's) is a receiver's: CShadows doesn't
+// project its decals onto them (Shadows.cpp's CastShadowSectorList), and 5,080
+// models carry it, trees, plants, fences and street lamps among them, so it
+// isn't one here. Left out are (#6025's review: the user found lit windows and
+// tags casting):
+//  - the additive models (the IDE's 0x8, MI_DRAW_ADDITIVE): light that's added
+//    to the scene, never in its way: the night windows (lanitewin*, nitelites*,
+//    LTS*), the neon, the station's lights, the jellyfish;
+//  - a timed model that's on only at night (its time on after its time off,
+//    20 to 6) and isn't half of a day and night swap (no other time model, and
+//    none names it): the overlays of light drawn over a building that's there
+//    all day (CE_nitewindows*, nightlights0*_SFSE, the Vegas neon and signs'
+//    lights, the floodbeams). The swaps (vgEpyrmd_nt, casinoblock5_nt) still
+//    cast; the night's roller shutters (shutters0*_LAwN, laeGlenPark05Nt) are
+//    left out with the overlays, flat on their shop fronts;
+//  - the spray tags (the IDE's 0x100000, CTagManager::IsTag): paint on a
+//    wall, a few cm off it, not a thing in the light's way
+// Every other model casts as it did, the trees' and fences' cut-outs among them
+bool CShadowMap::IsCasterModel(CEntity *pEntity) {
+  CBaseModelInfo *pModelInfo =
+      CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+  if (pModelInfo->GetDrawAdditive())
+    return false;
+  CTimeInfo *pTimeInfo = pModelInfo->GetTimeInfo();
+  if (pTimeInfo && pTimeInfo->GetTimeOn() > pTimeInfo->GetTimeOff() &&
+      pTimeInfo->GetOtherTimeModel() == -1 &&
+      !IsPairedTimeModel(pEntity->GetModelIndex()))
+    return false;
+  return !CTagManager::IsTag(pEntity);
+}
+
 // what in a sector's lists casts: what the scene draws (ms_apCoveredLods'
 // comment): a LOD (an entity that stands in for others far away:
 // GetNumLodChildren) only where none of its children is loaded
 // (#6025's review: the user found a world where only some things cast looks
 // wrong). Each is drawn once (the scan code), in the current area, inside the
-// box; the dynamic things at once, the world's single atomics gathered for
-// RenderStaticCasters
+// box, of a model that casts (IsCasterModel); the dynamic things at once, the
+// world's single atomics gathered for RenderStaticCasters
 void CShadowMap::RenderCasterList(CPtrNode *pNode) {
   for (; pNode; pNode = pNode->GetNextPtr()) {
     CEntity *pEntity = (CEntity *)pNode->GetPtr();
@@ -563,6 +636,8 @@ void CShadowMap::RenderCasterList(CPtrNode *pNode) {
     CEntity *pLodEntity = nullptr;
     if (pEntity->GetIsTypeBuilding() || pEntity->GetIsTypeDummy() ||
         pEntity->GetIsTypeObject()) {
+      if (!IsCasterModel(pEntity))
+        continue;
       const bool lod = pEntity->GetNumLodChildren() > 0;
       if (lod || pEntity->m_nFlags.bIsBIGBuilding) {
         // a LOD or a big building: where the scene draws it this frame it
