@@ -58,6 +58,21 @@
     differed on the LSPD car's door more than two runs of either. It's the same run-to-run variation (the dirt), and
     it was gone with the binaries copied to paths of the same length and more runs to compare.
 
+- The user saw the dirt look different in those pictures. The dirt is random: a car's dirt level is
+  `CGeneral::GetRandomNumber() % 15` when it's made (`CVehicle`'s `nBodyDirtLevel`; the 16 dirt textures are swapped
+  in by `CCarFXRenderer::RemapDirt`), and so are its extras. So a scratch patch on both builds (never committed) set
+  every vehicle's dirt in `CVehicle::Render` from `$SHINE_DIRT` and took no extras, and the check was made again:
+  the same four cars, dirt 15 at noon, night and rain, and dirt 0 and 7 at noon, main twice against the branch,
+  Vulkan and GL (main at the branch's merge base, both from paths of the same length).
+  - With the dirt pinned, the dirt panels are the same in every run. Vulkan: main against the branch is main against
+    main in all 20 scenes; at night (the least noise) 887-2,218 pixels differ round the car, largest 2-4, against
+    690-1,694 and 3-46 for main against main.
+  - GL with Smooth Gradients: at night main against the branch has about 8,900-12,300 pixels one level apart on the
+    light panels (the LSPD car's white door and roof, the Infernus and Sultan), where two runs of main have 220-4,200.
+    It's the fused draw's rounding: radeonsi's 16-bit targets don't take the colour exactly (the 14-32 of 65535 of
+    the check above), and a few of those land across an 8-bit step in the frame. With 8-bit targets (Smooth Gradients
+    off) GL's night scenes match main within 146 pixels (largest 3). It isn't the dirt texture: that's the material's
+    own texture, one texture swapped by level, drawn as any other.
 - The bench (`bench.py run`, main and the branch in turn, a warm-up round and two of 20 s, Vulkan, 2560x1440, the
   user's sa.ini, PS2 Visuals on; medians of the rounds):
 
@@ -72,6 +87,8 @@
   it. Los Santos downtown and Grove Street have few shiny cars in view: no change beyond the rounds' noise.
 
 **Decided:**
+- Whether GL's one-level speckles with Smooth Gradients are acceptable, or GL should keep the three draws with 16-bit
+  targets, is the user's call (#6222).
 - The fused shader rounds by the API's rules (round to nearest at the target's levels), not by one driver's export:
   the differences left are under an 8-bit level with Smooth Gradients and one level in a few percent of a car's
   pixels without it on RADV. Whether that's close enough is the user's call (#5791's pull request).
