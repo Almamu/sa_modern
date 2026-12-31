@@ -370,6 +370,9 @@ def run_linux(game_path, scene, out, save=False, load=None, renderer=None, gpu=F
     command = ["bwrap", "--unshare-net", "--dev-bind", "/", "/", "--dev", "/dev", "--tmpfs", "/run/udev"]
     if gpu:
         command += ["--dev-bind", "/dev/dri", "/dev/dri"]
+    # the game's folder read-only (CONTRIBUTING's rule): since gtasamf 0.7.3 its state (mods.ini, resourcepacks.ini,
+    # caches) goes in the game folder, which it then only logs as read-only (STATE_READ_ONLY)
+    command += ["--ro-bind", GAME, GAME]
     command += ["--die-with-parent", "--", game_path, "--data", GAME]
     result = None
     game = None

@@ -25,7 +25,7 @@
 //     cheaper, blurred rather than stepped far out). What the scene draws
 //     casts into it, everything 3D receives it. Within its nearer cascades
 //     no stencil, real-time, blob or pole shadows; the light pools stay. A
-//     renderer that can't draw it (Direct3D) draws Medium's.
+//     renderer that can't draw it (PC's Direct3D 9) draws Medium's.
 //   Very High: the map sharp out to the fog (every cascade 4096x4096, drawn
 //     every frame) and a near cascade, four times finer, over 32 m ahead of
 //     the camera, with softer edges that widen with the distance from the
@@ -47,7 +47,7 @@ enum eShadowQuality {
 // row's change, written back (#6145: were free functions)
 
 // ShadowMap.cpp: whether the renderer draws the shadow map (High's and Very
-// High's; D3D9's doesn't)
+// High's; every RQ backend does, PC's Direct3D 9 doesn't)
 bool IsShadowMapSupported();
 
 // whether the shadow map is the chosen kind of shadows (High or Very High)
