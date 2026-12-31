@@ -4,12 +4,14 @@
 // CdStreamWait asks gtasamf_embed_cd_busy)
 #include "GtasamfResources.h"
 
+#include "../Buildings/IplStore.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../Renderer/Streaming.h"
 #include "../RwStuff/TxdStore.h"
-#include "FileLoader.h"
 #include "General.h"
+#include "PS2Assets.h"
 
+#include <ctype.h>
 #include <string.h>
 
 gtasamf_i32 CGtasamfResources::ArchiveCount() {
@@ -117,12 +119,34 @@ struct CGtasamfResources::Entries {
       int32 slot = CTxdStore::FindTxdSlot(name);
       return slot >= 0 ? CStreaming::TxdResource(slot) : -1;
     }
+    // gtasamf 0.7: a streamed IPL ("lan_stream3.ipl") gets a slot as
+    // LoadCdDirectory gives an archive's: the PS2 disc's map as a pack has 65
+    // that PC's archives haven't, whose buildings its text IPLs' LODs stand for
+    // (LoadScene's AddBuildingInstancesToWorld gave such a LOD no collision)
+    char lower[32];
+    size_t i = 0;
+    for (; name[i] != '\0'; i++)
+      lower[i] = (char)tolower((unsigned char)name[i]);
+    lower[i] = '\0';
+    if (!CGeneral::faststricmp(dot, ".ipl") && strstr(lower, "_stream")) {
+      int32 slot = CIplStore::FindIplSlot(name);
+      if (slot == -1)
+        slot = CIplStore::AddIplSlot(name);
+      return slot >= 0 ? CStreaming::IplResource(slot) : -1;
+    }
     return -1;
   }
 
-  // a pack's IDE file, read as one of gta.dat's (LoadLevel's IDE lines)
-  static void GTASAMF_CDECL GtasamfLoadIde(const char *path) {
-    CFileLoader::LoadObjectTypes(path);
+  // gtasamf 0.7: a pack's files checked before it's used, at gtasamf's start
+  // (its load_ide, the packs' IDE files, is no longer called from 0.6: an
+  // entry's IDE lines are in gtasamf's generated gta.dat, which LoadLevel
+  // reads)
+  static gtasamf_i32 GTASAMF_CDECL GtasamfCheckEntry(const char *folder,
+                                                     const char *const *files,
+                                                     gtasamf_u32 count,
+                                                     char *reason,
+                                                     gtasamf_u32 cap) {
+    return CPS2Assets::CheckEntry(folder, files, count, reason, cap) ? 1 : 0;
   }
 };
 
@@ -132,7 +156,7 @@ const gtasamf_embed_resources *CGtasamfResources::GetTable() {
     memset(&table, 0, sizeof table);
     table.struct_size = sizeof table;
     // sounds and tracks aren't called yet (their kinds are reported
-    // unavailable): archives, loose files and IDE files
+    // unavailable): archives, loose files and data files (gtasamf 0.6)
     table.calls = GTASAMF_EMBED_RES_LOOSE;
     table.game_dir = nullptr; // the current folder, the game's
     table.archive_count = Entries::GtasamfArchiveCount;
@@ -145,7 +169,7 @@ const gtasamf_embed_resources *CGtasamfResources::GetTable() {
     table.buffer_sectors = Entries::GtasamfBufferSectors;
     table.buffer_grow = Entries::GtasamfBufferGrow;
     table.slot_for_name = Entries::GtasamfSlotForName;
-    table.load_ide = Entries::GtasamfLoadIde;
+    table.check_entry = Entries::GtasamfCheckEntry; // the PS2 disc's map
   }
   return &table;
 }

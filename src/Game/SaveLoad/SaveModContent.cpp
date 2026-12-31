@@ -12,6 +12,7 @@
 #include "../Text/text.h"
 #include "GenericGameStorage.h"
 #include "SaveTranslation.h"
+#include "gtasamf/embed.h" // the Mods window's missing list (gtasamf 0.7)
 
 std::map<std::pair<uint8, int32>, CSaveModContent::ModelName>
     CSaveModContent::ms_hidden;
@@ -167,16 +168,14 @@ const char *CSaveModContent::GetModelKind(uint8 block) {
 
 void CSaveModContent::BeginLoad() {
   ms_nNumMissing = 0;
-  // gtasamf_embed_missing_begin() goes here with gtasamf 0.7 (its PR #23)
+  gtasamf_embed_missing_begin(); // the Mods window's list (gtasamf 0.7)
 }
 
+// gtasamf logs each (SAVE_MISSING, with the pack that last had the name)
 void CSaveModContent::ReportMissing(const char *pKind, const char *pName,
                                     uint8 block) {
   ms_nNumMissing++;
-  // gtasamf_embed_missing_report(pKind, pName, GetWhere(block)) goes here
-  // with gtasamf 0.7 (its PR #23), which logs it itself
-  PortLogInfo("saves: missing from this save: %s %s (%s)\n", pKind, pName,
-              GetWhere(block));
+  gtasamf_embed_missing_report(pKind, pName, GetWhere(block));
 }
 
 void CSaveModContent::ShowNotice() {

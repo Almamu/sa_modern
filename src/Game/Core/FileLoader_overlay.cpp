@@ -2375,9 +2375,10 @@ void CFileLoader::LoadTimeCyclesModifier(const char *pLine) {
 void CStreaming::LoadCdDirectory() {
   int32 i;
 
-  // not PC's: gtasamf's resource packs (spec 008): their IDE files first,
-  // through the game's own loader (gtasamf's retail hook: the same function,
-  // before)
+  // not PC's: gtasamf's resource packs (spec 008): the archives' directories
+  // begin (gtasamf's retail hook: the same function, before). Up to gtasamf
+  // 0.5 it loaded the packs' IDE files here; from 0.6 they're lines of its
+  // generated gta.dat (spec 009)
   gtasamf_embed_cd_directories_begin();
 
   ms_imageOffsets[0] = 0;

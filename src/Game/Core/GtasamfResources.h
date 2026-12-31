@@ -1,8 +1,9 @@
 #pragma once
 
-// not PC's: what gtasamf's resource packs (thirdparty/gtasamf, spec 008) need
-// from the game: CStreaming's table and archives, the name lookups for added
-// entries, and the game's own IDE loader. Passed at start in
+// not PC's: what gtasamf's resource packs (thirdparty/gtasamf, specs 008 and
+// 009) need from the game: CStreaming's table and archives, the name lookups
+// for added entries, and the check of a pack before it's used (the PS2 disc's
+// map, PS2Assets.h). Passed at start in
 // gtasamf_embed_game.resources; on retail PC gtasamf reads the same through the
 // symbols file (its contracts/embed-resources.md). The game calls gtasamf at
 // the functions retail hooks: CStreaming::LoadCdDirectory (both),

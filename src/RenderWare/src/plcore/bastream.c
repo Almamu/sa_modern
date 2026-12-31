@@ -417,10 +417,21 @@ RwStream *RwStreamOpen(RwStreamType type, RwStreamAccessType accessType,
   RwStream *stream = (RwStream *)RwFreeListAlloc(
       RWSTREAMGLOBAL(streamFreeList), rwID_STREAMMODULE | rwMEMHINTDUR_EVENT);
 
-  if (type == rwSTREAMFILENAME && accessType == rwSTREAMREAD && pData &&
-      gtasamf_embed_open_path((const char *)pData, "rb", packPath,
-                              sizeof(packPath)))
-    pData = packPath;
+  if (type == rwSTREAMFILENAME && accessType == rwSTREAMREAD && pData) {
+    /* the name without the spaces gta.dat's lines end with (LoadLine's), as
+     * CFileMgr::GetPackPath gives it; the answer may be outside the game's
+     * folder (gtasamf 0.6) */
+    char name[1024];
+    size_t length = strlen((const char *)pData);
+    while (length > 0 && ((const char *)pData)[length - 1] == ' ')
+      length--;
+    if (length < sizeof(name)) {
+      memcpy(name, pData, length);
+      name[length] = '\0';
+      if (gtasamf_embed_open_path(name, "rb", packPath, sizeof(packPath)))
+        pData = packPath;
+    }
+  }
 
   /* one return, as libGTASA's has it (its epilogue on bastream.cpp 884's return
    * row, and r4, the stream, set to NULL in the failure arm) */
