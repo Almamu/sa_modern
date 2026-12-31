@@ -84,6 +84,7 @@
 #include "../RwStuff/lights.h"
 #include "../RwStuff/setup.h"
 #include "../SaveLoad/GenericGameStorage.h"
+#include "../SaveLoad/SaveModContent.h"
 #include "../Task/TaskAttack.h"
 #include "../Task/TaskBasic.h"
 #include "../Task/TaskJumpFall.h"
