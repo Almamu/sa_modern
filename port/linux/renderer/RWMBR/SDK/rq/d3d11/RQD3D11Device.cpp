@@ -460,13 +460,18 @@ void TestScreenshot() {
 // ---- #6075: the performance overlay's GPU times ----
 //
 // While the overlay is shown (RQStatsWanted()), each frame is
-// bracketed by a disjoint query and two timestamps, in a ring of TIMER_FRAMES:
-// a frame's are read TIMER_FRAMES - 1 frames later without a flush, and if the
-// GPU hasn't got there yet the frame's time is left out (nothing waits).
+// bracketed by a disjoint query and two timestamps, in a ring of TIMER_FRAMES,
+// with two more for each of the shadow map's caster passes (rq/vulkan's, at
+// most TIMER_SHADOW_PASSES a frame): a frame's are read TIMER_FRAMES - 1
+// frames later without a flush, and if the GPU hasn't got there yet the
+// frame's time is left out (nothing waits).
 
 const unsigned TIMER_FRAMES = 4;
+const unsigned TIMER_SHADOW_PASSES = 2;
 struct TimerFrame {
   ID3D11Query *disjoint, *begin, *end;
+  ID3D11Query *shadow[2 * TIMER_SHADOW_PASSES]; // #6223
+  unsigned shadowMarks;
   bool issued;
 };
 TimerFrame timerFrames[TIMER_FRAMES];
@@ -485,6 +490,9 @@ bool TimerReady() {
       timerOk = timerOk &&
                 SUCCEEDED(device->CreateQuery(&desc, &timerFrames[i].begin)) &&
                 SUCCEEDED(device->CreateQuery(&desc, &timerFrames[i].end));
+      for (unsigned j = 0; j < 2 * TIMER_SHADOW_PASSES && timerOk; j++)
+        timerOk =
+            SUCCEEDED(device->CreateQuery(&desc, &timerFrames[i].shadow[j]));
     }
   }
   return timerOk;
@@ -502,10 +510,39 @@ void TimerRead(TimerFrame &frame) {
       context->GetData(frame.begin, &begin, sizeof(begin), flags) != S_OK ||
       context->GetData(frame.end, &end, sizeof(end), flags) != S_OK)
     return; // not yet: dropped, the slot is used again
+  UINT64 shadow[2 * TIMER_SHADOW_PASSES] = {};
+  for (unsigned i = 0; i < frame.shadowMarks; i++)
+    if (context->GetData(frame.shadow[i], &shadow[i], sizeof(shadow[i]),
+                         flags) != S_OK)
+      return;
   frame.issued = false;
-  if (!disjoint.Disjoint && disjoint.Frequency && end > begin)
-    RQStatsGpuFrame((unsigned long long)((double)(end - begin) * 1e9 /
-                                         (double)disjoint.Frequency));
+  if (disjoint.Disjoint || !disjoint.Frequency)
+    return;
+  const double toNs = 1e9 / (double)disjoint.Frequency;
+  if (end > begin)
+    RQStatsGpuFrame((unsigned long long)((double)(end - begin) * toNs));
+  if (frame.shadowMarks >= 2) {
+    unsigned long long shadowNs = 0;
+    for (unsigned i = 0; i + 1 < frame.shadowMarks; i += 2)
+      if (shadow[i + 1] > shadow[i])
+        shadowNs +=
+            (unsigned long long)((double)(shadow[i + 1] - shadow[i]) * toNs);
+    RQStatsGpuShadow(shadowNs);
+  }
+}
+
+// #6223: a shadow map caster pass's mark (rqGpuMark), rq/vulkan's
+// TimerShadowMark: its begin and end timestamps, at most TIMER_SHADOW_PASSES
+// passes a frame
+void TimerShadowMark(RQGpuMark mark) {
+  if (!timerOpen)
+    return;
+  TimerFrame &frame = timerFrames[timerNext];
+  const bool begin = mark == RQGM_ShadowBegin;
+  if ((frame.shadowMarks % 2 == 0) != begin ||
+      frame.shadowMarks >= 2 * TIMER_SHADOW_PASSES)
+    return;
+  context->End(frame.shadow[frame.shadowMarks++]);
 }
 
 // the frame's end, before the swap's present, then the next frame's start
@@ -514,6 +551,7 @@ void TimerFrameEnd() {
     TimerFrame &frame = timerFrames[timerNext];
     context->End(frame.end);
     context->End(frame.disjoint);
+    frame.shadowMarks &= ~1u; // a caster pass begun and not ended: nothing
     frame.issued = true;
     timerOpen = false;
     timerNext = (timerNext + 1) % TIMER_FRAMES;
@@ -523,6 +561,7 @@ void TimerFrameEnd() {
   TimerFrame &next = timerFrames[timerNext];
   TimerRead(next);
   next.issued = false;
+  next.shadowMarks = 0;
   context->Begin(next.disjoint);
   context->End(next.begin);
   timerOpen = true;
@@ -1071,7 +1110,10 @@ void RQ_Command_rqShutdown(char *&qData) {
     d11::context->Flush();
   for (unsigned i = 0; i < d11::TIMER_FRAMES; i++) { // #6075
     d11::TimerFrame &frame = d11::timerFrames[i];
-    ID3D11Query **queries[3] = {&frame.disjoint, &frame.begin, &frame.end};
+    ID3D11Query **queries[3 + 2 * d11::TIMER_SHADOW_PASSES] = {
+        &frame.disjoint, &frame.begin, &frame.end};
+    for (unsigned j = 0; j < 2 * d11::TIMER_SHADOW_PASSES; j++)
+      queries[3 + j] = &frame.shadow[j];
     for (ID3D11Query **query : queries)
       if (*query) {
         (*query)->Release();
@@ -1156,8 +1198,10 @@ void RQ_Command_rqDebugMarker(char *&qData) {}
 
 // #6075: the performance overlay's GPU mark: Direct3D 11 has no shadow map
 // yet, so only its frames are timed
+// #6075: the performance overlay's GPU mark, a shadow map caster pass's
+// begin or end (#6223)
 void RQ_Command_rqGpuMark(char *&qData) {
-  RQ_PopFromQueue<unsigned int>(qData);
+  d11::TimerShadowMark((RQGpuMark)RQ_PopFromQueue<unsigned int>(qData));
 }
 
 const char *RQGetVendor() { return "Direct3D 11"; }
