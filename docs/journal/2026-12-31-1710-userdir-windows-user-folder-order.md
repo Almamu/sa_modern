@@ -36,6 +36,8 @@ A follow-up of #4427's wdatA (2026-12-07), which is closed. userdir.
   (`$GTASA_USER_DIR\cache` still first), was `%LOCALAPPDATA%\gtasa-pc`, which is left there: Vulkan's SPIR-V and
   pipeline cache, Direct3D 12's `d3d12\pipelines.bin` and `pipelines.txt`, GL's program binaries are made again.
 - `C_PcSave::SaveFileSlot` is public, for the saves' names.
+- `port/linux/tools/scene-hook.patch`'s `$GTASA_SCENE_USERDIR` hunk moved onto the new `InitUserDirectories` (same
+  variable, same effect: the run's own folder, nothing copied into it; the caches follow it to its `cache\`).
 - Docs: README's "Windows: the user files", quickstart's and settings.md's tables, linux-port.md's packaging paragraph,
   its file table and its Windows paragraph, direct3d.md's pipeline cache, platform.h's comment.
 
