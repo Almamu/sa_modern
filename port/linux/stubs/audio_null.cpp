@@ -149,3 +149,6 @@ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *, Int8, bool) {
 }
 int CAEStreamingChannel::SetNextStream(CAEStreamingDecoder *) { return 0; }
 void CAEStreamingChannel::SetReady() {}
+
+// a build without sound is meant so: nothing to tell the player
+bool PortAudioWithoutOutput() { return false; }

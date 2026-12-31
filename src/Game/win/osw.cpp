@@ -3889,11 +3889,16 @@ RwBool psInitialize() {
 
   ddrawGetAvailableVidMem((LPDWORD)&dwTotalVideoMemory, &dwAvailVideoMemory);
 
-  if (!checkDirectSound()) {
-    MessageBoxA(NULL, TheText.Get("WIN_NSC"), TheText.Get("WIN_TTL"),
-                MB_ICONWARNING);
-    return FALSE;
-  }
+  // A fix (#6220): PC showed WIN_NSC's "cannot find Audio card installed"
+  // box here and quit when DirectSound opened no device. The game starts
+  // without one now: the port's DirectSound
+  // (port/linux/audio/dsound_openal.cpp) opens the game's device without an
+  // output, plays silently and takes the first output that opens, and the
+  // player is told once in the game (CAudioEngine's FES_NAD help message), not
+  // by a box that ends it
+  if (!checkDirectSound())
+    PortLogInfo("gta_sa: DirectSound opened no device: the game plays on "
+                "without sound (#6220)\n");
 
   TheText.Unload(false);
 

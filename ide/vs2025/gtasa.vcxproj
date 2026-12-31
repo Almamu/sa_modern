@@ -1041,6 +1041,7 @@
     <ClInclude Include="..\..\src\Game\win\osw.h" />
     <ClInclude Include="..\..\src\Game\win\UserFolder.h" />
     <ClInclude Include="..\..\src\Game\win\PadDevices.h" />
+    <ClInclude Include="..\..\port\linux\audio\audio_port.h" />
     <ClInclude Include="..\..\port\linux\platform\pads.h" />
     <ClInclude Include="..\..\port\linux\platform\portlog.h" />
     <ClInclude Include="..\..\port\linux\platform\renderer_stats.h" />
