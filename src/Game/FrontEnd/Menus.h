@@ -83,6 +83,10 @@ enum {
   // not PC's: Display's Visual Style page (#6026): the look's choices, which
   // no graphics preset sets (PS2 Visuals, Vector Map and Icons)
   SCR_DISPLAY_LOOK,
+  // not PC's: the question asked on leaving Display > Screen with a setting the
+  // game reads only at the start changed (Renderer, Monitor): restart now, Yes
+  // or No (restart1; the user's request, 2026-12-31)
+  SCR_RESTART_ASK,
   NUM_MENU_SCREENS, // real name unknown: the tables' size
 };
 
@@ -277,6 +281,10 @@ enum {
   // Display > Other's Performance Overlay row, Off, Simple or Detailed
   // (sa.ini's PerfOverlay, CPerfOverlay; #6075), not PC's
   MENUOPT_PERF_OVERLAY,
+  // the restart question's Yes (SCR_RESTART_ASK): the game quits as Quit Game
+  // does and starts again (CMenuManager::ms_bRestartAfterQuit, psRelaunch),
+  // not PC's
+  MENUOPT_RESTART_GAME,
 };
 
 // what a menu entry shows (sMenuEntry's m_nTextType): Android's up to the

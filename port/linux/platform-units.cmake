@@ -20,6 +20,8 @@ set(GTASA_PLATFORM_UNITS
   src/Game/win/NetworkPC.cpp
   # the SDK's DirectX and shell GUIDs, defined once for the Windows exes (#6143): the ports define none
   src/Game/win/guids.cpp
+  # the Windows exes' user folder, chosen among four and filled from the others (#6217): the port's is paths.cpp's
+  src/Game/win/UserFolder.cpp
   # DirectSound and EAX: compiled as they are on OpenAL (audio/dsound_openal.cpp), unless the port is built without it
   ${GTASA_AUDIO_DEVICE_UNITS}
   # the user track player: compiled as it is with FFmpeg (CMakeLists.txt's GTASA_PORT_USERTRACKS), else the stub

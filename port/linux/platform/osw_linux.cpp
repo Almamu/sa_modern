@@ -36,6 +36,13 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <dirent.h> // CloseFilesOnExec
+#include <fcntl.h>
+#if defined(__APPLE__)
+#include <mach-o/dyld.h> // _NSGetExecutablePath
+#endif
+#include <vector>
+
 #include "Control/cheat.h"
 #include "Control/script.h"
 #include "Core/Camera.h"
@@ -246,6 +253,78 @@ const RwChar *psGetEnvironment(const RwChar *name) { return getenv(name); }
 // Ours (#6143): the ports' log stands for a debugger's output, as win32.cpp's
 // OutputDebugStringA does
 void psDebugOutput(const RwChar *text) { PortLogInfo("%s", text); }
+
+// Ours (restart1): the menu's restart question's Yes, once main has ended the
+// game as a quit does (the device, the audio, gtasamf and SDL stopped). This
+// process becomes the game again, with exec: the same process id, so a
+// terminal or a launcher waiting on the game still waits, the executable's own
+// file (Linux's /proc/self/exe, macOS's from dyld: the .app's), main's command
+// line as it was given (before PortSelectDataDirectory took --data out of it)
+// and the folder it was started in. The new start takes the saved choices
+// without the selection window (MENU_RESTART, PortSelectDevice), and the
+// Renderer chosen in the menu over $GTASA_RENDERER, which it's there for. There
+// is no single-instance lock on Linux and macOS to let go of (osw.cpp's event
+// is Windows'). Files opened without O_CLOEXEC are closed by the exec, and the
+// signals the watchdog's thread blocked are unblocked
+#define MENU_RESTART "GTASA_MENU_RESTART"
+static std::vector<char *> startArguments; // main's argv, as given
+
+static bool RestartedFromMenu() {
+  static int restarted = -1;
+  if (restarted < 0) {
+    restarted = getenv(MENU_RESTART) != nullptr;
+    unsetenv(MENU_RESTART);
+  }
+  return restarted != 0;
+}
+
+static void CloseFilesOnExec() {
+  std::vector<int> open;
+#if defined(__APPLE__)
+  for (int fd = 3; fd < getdtablesize(); fd++)
+    open.push_back(fd);
+#else
+  DIR *folder = opendir("/proc/self/fd");
+  if (folder) {
+    while (struct dirent *entry = readdir(folder))
+      if (entry->d_name[0] >= '0' && entry->d_name[0] <= '9')
+        open.push_back(atoi(entry->d_name));
+    closedir(folder);
+  }
+#endif
+  for (int fd : open)
+    if (fd > 2)
+      fcntl(fd, F_SETFD, FD_CLOEXEC);
+}
+
+RwBool psRelaunch() {
+  char path[4096];
+#if defined(__APPLE__)
+  uint32_t size = sizeof(path);
+  if (_NSGetExecutablePath(path, &size) != 0)
+    return FALSE;
+#else
+  snprintf(path, sizeof(path), "/proc/self/exe");
+#endif
+  if (startArguments.empty())
+    return FALSE;
+  setenv(MENU_RESTART, "1", 1);
+  unsetenv("GTASA_RENDERER");
+  if (chdir(PortStartDirectory()) != 0)
+    PortLogWarn("restart: can't go back to %s (%s)\n", PortStartDirectory(),
+                strerror(errno));
+  PortLogInfo("restart: starting the game again\n");
+  PortLogFlush();
+  CloseFilesOnExec();
+  sigset_t none;
+  sigemptyset(&none);
+  sigprocmask(SIG_SETMASK, &none, nullptr);
+  execv(path, startArguments.data());
+  PortLogWarn("restart: %s couldn't be started again (%s)\n", path,
+              strerror(errno));
+  PortLogFlush();
+  return FALSE;
+}
 void psErrorMessage(const RwChar *message) {
   PortWindowMessageBox(true, RsGlobal.appName, message);
 }
@@ -982,8 +1061,11 @@ bool PortSelectDevice() {
   // Frontend_PC.cpp): the saved choices without the window, unless
   // DeviceWindowReason has a reason to show it
   dialog.skipNextTime = CMenuManager::GetSkipDeviceWindow() != 0;
+  // and after the menu's restart (restart1, psRelaunch), whose choices the
+  // menu made
+  const bool savedChoices = dialog.skipNextTime || RestartedFromMenu();
   const char *reason = nullptr;
-  if (dialog.skipNextTime && dialog.numRenderers > 1)
+  if (savedChoices && dialog.numRenderers > 1)
     reason = DeviceWindowReason(dialog, display, saved, rendererCrashed,
                                 crashReported);
   if (reason) {
@@ -1008,7 +1090,7 @@ bool PortSelectDevice() {
   // renderers, keep the window
   const char *select = getenv("GTASA_PORT_SELECT");
   bool skip = (select && strcmp(select, "skip") == 0) ||
-              dialog.numRenderers <= 1 || (dialog.skipNextTime && !reason);
+              dialog.numRenderers <= 1 || (savedChoices && !reason);
   if (!skip) {
     // the window waits for the user, which the hang watchdog doesn't count
     PortHangWaitForUser(true);
@@ -1022,8 +1104,9 @@ bool PortSelectDevice() {
       CMenuManager::SetSkipDeviceWindow(dialog.skipNextTime);
   } else if (dialog.numRenderers <= 1 && getenv("GTASA_PORT_TRACE")) {
     PortLogInfo("selection: one renderer, no window\n");
-  } else if (dialog.skipNextTime && !reason) {
-    PortLogInfo("selection: no window (sa.ini's SkipDeviceWindow): display %d, "
+  } else if (savedChoices && !reason) {
+    PortLogInfo("selection: no window (sa.ini's SkipDeviceWindow, or the "
+                "menu's restart): display %d, "
                 "%s, %s\n",
                 dialog.display,
                 dialog.numModes > 0 ? dialog.modes[dialog.mode].label
@@ -2195,6 +2278,11 @@ int main(int argc, char **argv) {
     if (strcmp(argv[i], "--save-roundtrip") == 0)
       return CGenericGameStorage::RunSaveRoundTrip(argv[i + 1], argv[i + 2]);
 
+  // the command line as given, for the menu's restart (psRelaunch), before
+  // PortSelectDataDirectory takes --data out of it
+  startArguments.assign(argv, argv + argc);
+  startArguments.push_back(nullptr);
+
   // the game's folder, before anything reads it (CFileMgr::Initialise takes the
   // working directory)
   if (!PortSelectDataDirectory(&argc, argv))
@@ -2524,6 +2612,10 @@ int main(int argc, char **argv) {
   gtasamf_embed_stop();
   PortWindowShutdown();
   CMemoryMgr::Shutdown();
+  // the menu's restart question's Yes (restart1), once everything above has
+  // ended: this process becomes the game again, or ends if it can't
+  if (CMenuManager::ms_bRestartAfterQuit)
+    psRelaunch();
   return 0;
 }
 

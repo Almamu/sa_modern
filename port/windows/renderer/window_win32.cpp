@@ -671,26 +671,23 @@ void PortWindowSwap(bool vsync) {
 }
 
 // ---- the cache folder (platform.h's PortCacheDirectory: the Vulkan renderer's
-// pipeline cache) ----
+// SPIR-V and pipeline caches, Direct3D 12's pipeline library, GL's program
+// binaries) ----
 
-// %LOCALAPPDATA%\gtasa-pc ($GTASA_USER_DIR\cache when that's set, as on Linux),
-// else a cache folder beside the exe
+char *InitUserDirectories(); // osw.cpp's: the user folder
+
+// the user folder's `cache` ($GTASA_USER_DIR\cache when that's set, as on
+// Linux): the same folder as the saves and sa.ini (#6217, the user's: "shader
+// cache should go to the same place"). It was %LOCALAPPDATA%\gtasa-pc, which
+// is left as it is: the caches are made again at the first start
 const char *PortCacheDirectory() {
   static std::string folder;
   if (folder.empty()) {
     const char *own = getenv("GTASA_USER_DIR");
-    const char *local = getenv("LOCALAPPDATA");
     if (own && *own)
       folder = std::string(own) + "\\cache";
-    else if (local && *local)
-      folder = std::string(local) + "\\gtasa-pc";
-    else {
-      char path[MAX_PATH];
-      DWORD length = GetModuleFileNameA(NULL, path, sizeof(path));
-      while (length > 0 && path[length - 1] != '\\' && path[length - 1] != '/')
-        length--;
-      folder = std::string(path, length) + "cache";
-    }
+    else
+      folder = std::string(InitUserDirectories()) + "\\cache";
     // each folder of the path, the ones that are there failing harmlessly
     for (size_t at = folder.find_first_of("\\/", 3); at != std::string::npos;
          at = folder.find_first_of("\\/", at + 1))

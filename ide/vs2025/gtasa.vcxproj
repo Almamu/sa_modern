@@ -613,6 +613,7 @@
     <ClCompile Include="..\..\src\Game\win\osw.cpp" />
     <ClCompile Include="..\..\src\Game\win\PadDevices.cpp" />
     <ClCompile Include="..\..\src\Game\win\protCheck.cpp" />
+    <ClCompile Include="..\..\src\Game\win\UserFolder.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="..\..\src\Game\win\gta_sa.rc" />
@@ -1038,6 +1039,7 @@
     <ClInclude Include="..\..\src\Game\win\event.h" />
     <ClInclude Include="..\..\src\Game\win\GameState.h" />
     <ClInclude Include="..\..\src\Game\win\osw.h" />
+    <ClInclude Include="..\..\src\Game\win\UserFolder.h" />
     <ClInclude Include="..\..\src\Game\win\PadDevices.h" />
     <ClInclude Include="..\..\port\linux\platform\pads.h" />
     <ClInclude Include="..\..\port\linux\platform\portlog.h" />
