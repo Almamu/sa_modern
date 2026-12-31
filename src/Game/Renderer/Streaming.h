@@ -5,7 +5,8 @@
 #include "../IOP/cdstream/CdStream.h" // CDSTREAM_IMAGE_NAME_LENGTH, MAX_CDIMAGES
 #include "../Templates/LinkList.h"
 
-#include <string>
+// not <string>: this header is in the precompiled one, and the C++ library's
+// <cstdio> undefines the ports' fopen (gtasa_linux_compat.h)
 #include <unordered_map>
 
 class CDirectory;
@@ -642,9 +643,13 @@ private:
     int32 base, count, extraBase, slots;
   };
   static const ResourceRange ms_aResourceRanges[RESOURCE_TYPE_NONE];
-  // the names of the ids past PC's, both ways (NoteExtraResourceName)
-  static std::unordered_map<int32, std::string> ms_extraNames;
-  static std::unordered_map<std::string, int32> ms_extraIds;
+  // the names of the ids past PC's, both ways (NoteExtraResourceName), the
+  // way back by the name's key (CKeyGen::GetUppercaseKey)
+  struct ExtraName {
+    char text[32];
+  };
+  static std::unordered_map<int32, ExtraName> ms_extraNames;
+  static std::unordered_map<uint32, int32> ms_extraIds;
   // GetResourceType's kinds but the models below RESOURCE_ID_TXD
   static int32 GetOtherResourceType(int32 index);
   // #5708: the loaded list kept in the order the models were used

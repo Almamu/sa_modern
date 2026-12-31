@@ -282,30 +282,28 @@ int32 CStreaming::GetResourceSlot(int32 index) {
                                   : index - range.extraBase + range.count;
 }
 
-std::unordered_map<int32, std::string> CStreaming::ms_extraNames;
-std::unordered_map<std::string, int32> CStreaming::ms_extraIds;
+std::unordered_map<int32, CStreaming::ExtraName> CStreaming::ms_extraNames;
+std::unordered_map<uint32, int32> CStreaming::ms_extraIds;
 
 void CStreaming::NoteExtraResourceName(int32 index, const char *pName,
                                        const char *pExtension) {
   if (index < NUM_RESOURCE_IDS || ms_extraNames.count(index))
     return;
-  std::string name = std::string(pName) + "." + pExtension;
-  for (char &c : name)
-    c = (char)toupper((unsigned char)c);
+  ExtraName name;
+  snprintf(name.text, sizeof(name.text), "%s.%s", pName, pExtension);
+  for (char *p = name.text; *p != '\0'; p++)
+    *p = (char)toupper((unsigned char)*p);
   ms_extraNames[index] = name;
-  ms_extraIds[name] = index;
+  ms_extraIds[CKeyGen::GetUppercaseKey(name.text)] = index;
 }
 
 const char *CStreaming::GetExtraResourceName(int32 index) {
   auto found = ms_extraNames.find(index);
-  return found == ms_extraNames.end() ? "" : found->second.c_str();
+  return found == ms_extraNames.end() ? "" : found->second.text;
 }
 
 int32 CStreaming::FindExtraResource(const char *pName) {
-  std::string name = pName;
-  for (char &c : name)
-    c = (char)toupper((unsigned char)c);
-  auto found = ms_extraIds.find(name);
+  auto found = ms_extraIds.find(CKeyGen::GetUppercaseKey(pName));
   return found == ms_extraIds.end() ? -1 : found->second;
 }
 

@@ -17,8 +17,9 @@
 // characters in all. Real name unknown
 #define SAVE_MOD_NOTICE_LENGTH 400
 
-std::map<std::pair<uint8, int32>, std::string> CSaveModContent::ms_hidden;
-std::vector<std::string> CSaveModContent::ms_skipped;
+std::map<std::pair<uint8, int32>, CSaveModContent::ModelName>
+    CSaveModContent::ms_hidden;
+std::vector<CSaveModContent::ModelName> CSaveModContent::ms_skipped;
 
 bool CSaveModContent::IsModModel(int32 model) {
   if (model >= MODEL_ID_EXTRA_START)
@@ -34,7 +35,7 @@ int32 CSaveModContent::SaveModel(uint8 block, int32 slot, int32 model) {
   auto hidden = ms_hidden.find(std::make_pair(block, slot));
   if (hidden != ms_hidden.end()) {
     SaveTranslation::Keep(block, SaveExtension::MODEL_NAME, slot,
-                          hidden->second.data(), hidden->second.size(),
+                          hidden->second.text, strlen(hidden->second.text),
                           SaveExtension::PRIORITY_NAMES);
     return model;
   }
@@ -52,15 +53,20 @@ int32 CSaveModContent::LoadModel(uint8 block, int32 slot, int32 pcModel) {
       SaveTranslation::Kept(block, SaveExtension::MODEL_NAME, slot);
   if (pKept == nullptr || pKept->data.empty())
     return pcModel;
-  std::string name(pKept->data.begin(), pKept->data.end());
-  int32 model = CModelInfo::GetModelIdFromName(name.c_str());
+  ModelName name;
+  size_t length = pKept->data.size() < sizeof(name.text) - 1
+                      ? pKept->data.size()
+                      : sizeof(name.text) - 1;
+  memcpy(name.text, pKept->data.data(), length);
+  name.text[length] = '\0';
+  int32 model = CModelInfo::GetModelIdFromName(name.text);
   if (model >= 0)
     return model;
   ms_hidden[std::make_pair(block, slot)] = name;
   NoteSkipped(name);
   PortLogInfo("saves: block %d's slot %d is the model %s, which isn't "
               "loaded: it's hidden and kept (#6065)\n",
-              (int)block, (int)slot, name.c_str());
+              (int)block, (int)slot, name.text);
   return pcModel;
 }
 
@@ -78,9 +84,9 @@ void CSaveModContent::Clear() {
   ms_skipped.clear();
 }
 
-void CSaveModContent::NoteSkipped(const std::string &name) {
-  for (const std::string &skipped : ms_skipped)
-    if (skipped == name)
+void CSaveModContent::NoteSkipped(const ModelName &name) {
+  for (const ModelName &skipped : ms_skipped)
+    if (!strcmp(skipped.text, name.text))
       return;
   ms_skipped.push_back(name);
 }
@@ -89,14 +95,14 @@ void CSaveModContent::ShowNotice() {
   if (ms_skipped.empty())
     return;
   char names[SAVE_MOD_NOTICE_LENGTH] = "";
-  for (const std::string &name : ms_skipped) {
+  for (const ModelName &name : ms_skipped) {
     size_t used = strlen(names);
-    if (used + name.size() + 6 >= sizeof(names)) {
+    if (used + strlen(name.text) + 6 >= sizeof(names)) {
       snprintf(names + used, sizeof(names) - used, "%s...", used ? ", " : "");
       break;
     }
     snprintf(names + used, sizeof(names) - used, "%s%s", used ? ", " : "",
-             name.c_str());
+             name.text);
   }
   char gxtNames[SAVE_MOD_NOTICE_LENGTH];
   AsciiToGxtChar(names, gxtNames);

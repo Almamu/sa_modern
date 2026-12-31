@@ -5,7 +5,8 @@
 #include "../Templates/Store.h"
 #include "BaseModelInfo.h" // GetColModel's and GetBoundingBox's bodies in the class need CBaseModelInfo
 
-#include <string>
+// not <string>: the C++ library's <cstdio> undefines the ports' fopen
+// (gtasa_linux_compat.h), and this header is in many units
 #include <unordered_map>
 #include <vector>
 
@@ -75,7 +76,10 @@ class CModelInfo {
   static std::unordered_map<const CBaseModelInfo *, int32> ms_idOfModel;
   // new (#6065): each model's name, as its .ide line gave it (the model infos
   // keep only its key), for what a save keeps of a mod's models by name
-  static std::unordered_map<int32, std::string> ms_nameOfId;
+  struct ModelName {
+    char text[24]; // the .ide loaders' 24-character buffers
+  };
+  static std::unordered_map<int32, ModelName> ms_nameOfId;
   static void AddToNameIndex(uint32 key, int32 index);
   static void RemoveFromNameIndex(uint32 key, int32 index);
 

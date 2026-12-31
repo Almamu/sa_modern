@@ -13,6 +13,7 @@
 #include "WeaponModelInfo.h"
 
 #include <algorithm>
+#include <stdio.h>
 
 static CStore<CAtomicModelInfo, NUM_ATOMIC_MODEL_INFOS> ms_atomicModelStore;
 static CStore<CDamageAtomicModelInfo, NUM_DAMAGE_ATOMIC_MODEL_INFOS>
@@ -33,7 +34,7 @@ CBaseModelInfo *CModelInfo::ms_modelInfoPtrs[NUM_MODEL_INFOS];
 int32 CModelInfo::ms_lastPositionSearched = 0;
 std::unordered_map<uint32, std::vector<int32>> CModelInfo::ms_idsByKey;
 std::unordered_map<const CBaseModelInfo *, int32> CModelInfo::ms_idOfModel;
-std::unordered_map<int32, std::string> CModelInfo::ms_nameOfId;
+std::unordered_map<int32, CModelInfo::ModelName> CModelInfo::ms_nameOfId;
 
 // New (#6064): ModelInfo.h has the name index's comment
 void CModelInfo::AddToNameIndex(uint32 key, int32 index) {
@@ -75,12 +76,14 @@ void CModelInfo::NoteModelName(CBaseModelInfo *pModelInfo, uint32 oldKey,
     return;
   RemoveFromNameIndex(oldKey, found->second);
   AddToNameIndex(pModelInfo->GetHashKey(), found->second);
-  ms_nameOfId[found->second] = pName;
+  ModelName name;
+  snprintf(name.text, sizeof(name.text), "%s", pName ? pName : "");
+  ms_nameOfId[found->second] = name;
 }
 
 const char *CModelInfo::GetModelName(int32 index) {
   auto found = ms_nameOfId.find(index);
-  return found == ms_nameOfId.end() ? "" : found->second.c_str();
+  return found == ms_nameOfId.end() ? "" : found->second.text;
 }
 
 int32 CModelInfo::GetModelIdFromName(const char *pName) {

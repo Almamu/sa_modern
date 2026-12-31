@@ -16,8 +16,9 @@
 
 #include "../Core/dma.h"
 
+// not <string>: the C++ library's <cstdio> undefines the ports' fopen
+// (gtasa_linux_compat.h)
 #include <map>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -45,7 +46,10 @@ public:
   static void ShowNotice();
 
 private:
-  static std::map<std::pair<uint8, int32>, std::string> ms_hidden;
-  static std::vector<std::string> ms_skipped;
-  static void NoteSkipped(const std::string &name);
+  struct ModelName {
+    char text[32];
+  };
+  static std::map<std::pair<uint8, int32>, ModelName> ms_hidden;
+  static std::vector<ModelName> ms_skipped;
+  static void NoteSkipped(const ModelName &name);
 };
