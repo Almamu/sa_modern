@@ -90,5 +90,6 @@ and GTASA_USER_DIR; no input, no audio; deps/game bound read-only, scratch symli
 
 **Next**
 - #5763 and #5847 (binary IPLs in the map pack), then #5731 (models and textures, a draft for the user to test).
-- When gtasamf reads the game folder's `resourcepacks/` on Linux and macOS, drop the copy notes from the release texts,
-  the README, the quickstart and `save-roundtrip.py full`.
+- Done in datafix1b (2026-12-31-2045): gtasamf 0.7.3 (#6231) reads the game folder's `resourcepacks/` on every platform, so the
+  ports' copy notes (the release texts, the README, the quickstart) and `save-roundtrip.py full`'s links into the user
+  folder are gone.

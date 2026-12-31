@@ -319,14 +319,6 @@ def full(args):
             run = os.path.join(work, save)
             env = scratch_env(run)
             shutil.copyfile(os.path.join(SAVES, save), os.path.join(run, "user", "GTASAsf1.b"))
-            # the release's resource packs, which the game folder has in resourcepacks/: gtasamf on the ports reads
-            # packs from the user folder for now, so they're linked there too
-            packs = os.path.join(game, "resourcepacks")
-            if sys.platform != "win32" and os.path.isdir(packs):
-                os.makedirs(os.path.join(run, "user", "resourcepacks"), exist_ok=True)
-                for name in sorted(os.listdir(packs)):
-                    if name.startswith("sa_modern"):
-                        os.symlink(os.path.join(packs, name), os.path.join(run, "user", "resourcepacks", name))
             out = os.path.join(run, "user", "GTASAsf8.b")  # the hook saves in slot 8
             env.update(GTASA_LOAD_SLOT="0", GTASA_SAVE_AFTER_LOAD="1")
             found, status = run_game(exe, game, run, env, "saved after load", args.timeout)
