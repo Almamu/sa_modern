@@ -77,6 +77,15 @@ void PortPipeDrawMeshShinePS2(RwResEntry *repEntry, RwInt32 mesh,
                               const VehicleShinePS2Pass *passes,
                               RwInt32 numPasses);
 
+// PS2 Visuals (#5791): the mesh (PortPipeDrawMesh) and then its car effect
+// passes (PortPipeDrawMeshShinePS2). perf (#5791): in one draw where the
+// emulation can fuse them, with the same pixels (RQShader.h's
+// RQ_PS2SHINE_FUSED); as two or three draws where it can't
+void PortPipeDrawMeshWithShinePS2(RwResEntry *repEntry, RwInt32 mesh,
+                                  RwUInt32 flags,
+                                  const VehicleShinePS2Pass *passes,
+                                  RwInt32 numPasses);
+
 // PS2 Visuals (#5791): one mesh with the PS2's building colour
 // (src/Game/Pipes/BuildingLightingPS2.h's BuildingPS2Mesh: the ambient term,
 // the material's colour, the colour's largest value), unlit, with its texture,

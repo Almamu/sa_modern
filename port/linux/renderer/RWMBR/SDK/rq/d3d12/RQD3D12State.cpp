@@ -821,6 +821,14 @@ bool PrepareDraw(D12Shader *shader, D3D12_PRIMITIVE_TOPOLOGY_TYPE type,
   if (!shader || !shader->vertex.pShaderBytecode || state.viewport[2] <= 0 ||
       state.viewport[3] <= 0)
     return false;
+  // perf (#5791): RQ_PS2SHINE_FUSED's rounding, at the levels of the target
+  // drawn to (every colour target is ColourFormat's)
+  if (shader->vectorOffsets[SCV_TargetLevels] >= 0 &&
+      RQSetTargetLevels(shader->block.data() +
+                            shader->vectorOffsets[SCV_TargetLevels],
+                        ColourFormat() == DXGI_FORMAT_R16G16B16A16_UNORM))
+    shader->blockDirty = true;
+
   // GL's culling of both faces draws nothing, which Direct3D can't ask for
   bool culling = state.cullMode != RCM_None && !state.cullDisabled;
   if (culling && state.cullMode == RCM_All)

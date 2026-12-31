@@ -12,13 +12,14 @@ compiled here, keyed by the same hash of the source (SPIRVKey). The Windows exe 
 differs between distributions), and compile a source the table lacks with shaderc loaded at run time, if it's there.
 
 The flag sets are reachable()'s (#4728): every set the port's renderer can ask for, derived from what sets each flag
-(which flags nothing on PC sets, which a pipeline sets, which follow the scene's state), about 5,500 sets (872 of them
-instanced: instanced(); half of them Shadow Quality High's receivers, #6025: shadow_map()); and
+(which flags nothing on PC sets, which a pipeline sets, which follow the scene's state), about 5,600 sets (872 of them
+instanced: instanced(); half of them Shadow Quality High's receivers, #6025: shadow_map(); 96 PS2 Visuals' fused car
+draws, #5791: fused()); and
 port/windows/renderer/vulkan-shaders.txt's, sets met outside that model (empty while none is), widened by expand()
 along the flags that change with the scene (--merge adds a log's: $GTASA_PORT_VULKAN_SHADER_LOG, which every Vulkan
 build writes, or the Windows exe's vulkan/missing-shaders.txt). The post effects' four custom shaders and the swap's
-pass are always in. The 7,039 modules (50 MiB) are packed by pack(),
-an LZ77 over whole words that RQVKDevice.cpp unpacks at the first lookup, into about 2 MiB.
+pass are always in. The 7,171 modules (92 MiB) are packed by pack(),
+an LZ77 over whole words that RQVKDevice.cpp unpacks at the first lookup, into about 4.7 MiB.
 
 How: port/windows/tools/spirv-sources.cpp, built with the host's C++ compiler ($GTASA_HOST_CXX, else host_compilers()'s)
 together with RQES2ShaderBuilder.cpp and RQVKGLSL.cpp, writes each set's sources; the host's glslc (shaderc's:
@@ -120,6 +121,8 @@ def reachable():
      - INSTANCED (WATER's bit, perf1's #6005: instanced()'s), with the buildings' pipelines and the default one's;
      - Shadow Quality High's (#6025, shadow_map()'s): every set above as a receiver of the shadow map, and the
        shadow map's caster pass's few;
+     - PS2 Visuals' fused car draws (#5791, fused()): the lit car mesh with its passes in it, kept out of the
+       instanced and shadow map sets;
      - NEUTRAL's flags left out (no source reads them)."""
     out = set()
     # PS2 Visuals' car effect passes (#5791, PCENVMAP | PCENVMAP2: RQShader.h's SHADERFLAG_PS2SHINE): drawn unlit and
@@ -128,6 +131,10 @@ def reachable():
     for alpha in (0, ALPHATEST):
         for fog in (0, FOG):
             out.add(PCENVMAP | PCENVMAP2 | VERTEXCOLOR | alpha | fog)
+    # perf (#5791): the car mesh's lit draw with its passes fused in (RQShader.h's RQ_PS2SHINE_FUSED: both env map
+    # bits with LIGHTING), only without the alpha test (and the shadow map: fused() keeps them out of instanced() and
+    # shadow_map()), with a texture or none and the fog or none, lit as the cars' meshes are
+    out |= fused()
     # PS2 Visuals' building colour (#5791, SHADERFLAG_PS2BUILDING): unlit with the vertex colour
     # (glue/rwmbr_custompipes.cpp's PortPipeDrawMeshPS2Building), with a texture or none and the UV transform or none,
     # under the scene's alpha test and fog
@@ -146,8 +153,21 @@ def reachable():
                     for colour in (VERTEXCOLOR, COLORMATERIAL, COLORMATERIAL | COLORMATERIALAMBIENT):
                         for lights in range(DIRLIGHTMAX + 1):
                             out.add(base | LIGHTING | colour | (lights << DIRLIGHTSHIFT))
-    out |= instanced(out)
-    return out | shadow_map(out)
+    out |= instanced(out - fused())
+    return out | shadow_map(out - fused())
+
+
+def fused():
+    """perf (#5791): RQ_PS2SHINE_FUSED's sets (RQShader.h), a lit car mesh's draw with its PS2 Visuals passes in it
+    (gl2toes2's emu_PS2SetShineFused): never with the alpha test, the shadow map or instances
+    (EmuShader::EvaluateRenderFlags)."""
+    out = set()
+    for texture in (0, TEXTURE):
+        for fog in (0, FOG):
+            for colour in (VERTEXCOLOR, COLORMATERIAL, COLORMATERIAL | COLORMATERIALAMBIENT):
+                for lights in range(DIRLIGHTMAX + 1):
+                    out.add(PCENVMAP | PCENVMAP2 | LIGHTING | texture | fog | colour | (lights << DIRLIGHTSHIFT))
+    return out
 
 
 def shadow_map(sets):

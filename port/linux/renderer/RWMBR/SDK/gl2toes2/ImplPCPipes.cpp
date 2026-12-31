@@ -29,6 +29,12 @@ float envW[4] = {0.0f, 0.0f, 0.0f, 1.0f};
 float envCombine[4]; // x, y, z: the sum's weights; w: the stage's op
                      // (EmuPCStageOp)
 
+// perf (#5791): the fused draw's second pass (RQ_PS2SHINE_FUSED), and whether
+// the draw since emu_PS2SetShineFused was fused
+float shineU[4], shineV[4], shineW[4];
+float shineCombine[4];
+bool shineFusedDrawn;
+
 float specDirection[3] = {0.0f, 0.0f, 1.0f};
 float specColor[3];
 float specLight[3];
@@ -85,6 +91,40 @@ void emu_PS2SetShinePass(void *texture, GLboolean specular, const float *u,
 
 void emu_PS2ResetShinePass() { curShaderStateFlags &= ~SHADERFLAG_PS2SHINE; }
 
+bool emu_PS2SetShineFused(void *textureA, GLboolean specularA, const float *uA,
+                          const float *vA, const float *wA, float colourA,
+                          void *textureB, GLboolean specularB, const float *uB,
+                          const float *vB, const float *wB, float colourB) {
+  shineFusedDrawn = false;
+  if (emu_ShadowMapOn())
+    return false;
+  emu_PS2SetShinePass(textureA, specularA, uA, vA, wA, colourA);
+
+  RQTexture *tex = (RQTexture *)textureB;
+  tex->Select(2);
+  tex->SetWrap(WM_Repeat, WM_Repeat);
+
+  for (int i = 0; i < 4; i++) {
+    shineU[i] = uB[i];
+    shineV[i] = vB[i];
+    shineW[i] = wB[i];
+  }
+  shineCombine[0] = colourB;
+  shineCombine[1] = specularB ? 1.0f : 0.0f;
+  shineCombine[2] = 0.0f;
+  shineCombine[3] = 0.0f;
+  return true;
+}
+
+void emu_PS2ResetShineFused() {
+  emu_PS2ResetShinePass();
+  shineFusedDrawn = false;
+}
+
+bool emu_PS2ShineFusedDrawn() { return shineFusedDrawn; }
+
+void emu_PS2NoteShineFused() { shineFusedDrawn = true; }
+
 // PS2 Visuals (#5791): the PS2's building colour in the env map's uniforms
 // (never drawn with an env map: the PS2's is a pass of its own): PCEnvU the
 // ambient term and the colour's largest value, PCEnvV the material's colour
@@ -136,6 +176,13 @@ void emu_PCApplyShaderConstants(RQShader *shader, unsigned int programFlags) {
     shader->SetVectorConstant(SCV_PCEnvV, envV, 4);
     shader->SetVectorConstant(SCV_PCEnvW, envW, 4);
     shader->SetVectorConstant(SCV_PCEnvCombine, envCombine, 4);
+  }
+
+  if (RQ_PS2SHINE_FUSED(programFlags)) {
+    shader->SetVectorConstant(SCV_PS2ShineU, shineU, 4);
+    shader->SetVectorConstant(SCV_PS2ShineV, shineV, 4);
+    shader->SetVectorConstant(SCV_PS2ShineW, shineW, 4);
+    shader->SetVectorConstant(SCV_PS2ShineCombine, shineCombine, 4);
   }
 
   if (programFlags & SHADERFLAG_PCSPECULAR) {

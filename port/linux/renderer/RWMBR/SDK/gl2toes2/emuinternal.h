@@ -108,6 +108,20 @@ void emu_ArraysStoredAttrib(u_native arrayRef, GLuint attributeIndex,
 void emu_PS2SetShinePass(void *texture, GLboolean specular, const float *u,
                          const float *v, const float *w, float colour);
 void emu_PS2ResetShinePass();
+// perf (#5791): the next draw of the lit car mesh with its PS2 Visuals passes
+// in it (RQShader.h's RQ_PS2SHINE_FUSED: the first pass's texture on unit 1,
+// the second's on unit 2; a missing second pass is one of colour 0), until
+// emu_PS2ResetShineFused; emu_PS2ShineFusedDrawn says whether that draw was
+// fused (EmuShader::EvaluateRenderFlags, which notes it with
+// emu_PS2NoteShineFused) or was the mesh's alone, the passes still to draw.
+// False, and nothing set, while the shadow map is on (its unit is 2)
+bool emu_PS2SetShineFused(void *textureA, GLboolean specularA, const float *uA,
+                          const float *vA, const float *wA, float colourA,
+                          void *textureB, GLboolean specularB, const float *uB,
+                          const float *vB, const float *wB, float colourB);
+void emu_PS2ResetShineFused();
+bool emu_PS2ShineFusedDrawn();
+void emu_PS2NoteShineFused();
 // PS2 Visuals (#5791): the PS2's building colour for the next draws
 // (SHADERFLAG_PS2BUILDING: the ambient term, the material's colour and the
 // colour's largest value), until emu_PS2ResetBuilding (ImplPCPipes.cpp)
@@ -191,6 +205,8 @@ void emu_ShadowMapSetReceivers(RQTexture *map, const float *matrix,
                                const float *params, const float *light,
                                const float *cascade, const float *rings);
 GLboolean emu_ShadowMapCasting();
+// perf (#5791): the caster pass or the receivers (the map on unit 2)
+GLboolean emu_ShadowMapOn();
 void emu_ShadowMapCurrentMatrix(float *out);
 RQMatrix *GetCurrentViewMatrix();       // EmuMatrices.cpp
 RQMatrix *GetCurrentProjectionMatrix(); // EmuMatrices.cpp

@@ -100,6 +100,8 @@ void emu_ShadowMapSetReceivers(RQTexture *map, const float *matrix,
 
 GLboolean emu_ShadowMapCasting() { return shadowMapMode == ESM_Casters; }
 
+GLboolean emu_ShadowMapOn() { return shadowMapMode != ESM_Off; }
+
 // the current view and projection's product (column-major, GL's), the map's
 // clip space from the world while its camera is the current one
 void emu_ShadowMapCurrentMatrix(float *out) {
@@ -260,6 +262,20 @@ void EmuShader::EvaluateRenderFlags() {
     curShaderStateFlags = keep | SHADERFLAG_SHADOWCASTER;
   } else if (shadowMapMode == ESM_Receivers && emuDrawIsStoredMesh)
     curShaderStateFlags |= SHADERFLAG_SHADOWMAP;
+
+  // perf (#5791): a car mesh's draw with its PS2 Visuals passes in it
+  // (RQShader.h's RQ_PS2SHINE_FUSED, emu_PS2SetShineFused) is fused only when
+  // it writes its colour whatever was under it: no blending and no alpha test
+  // (and not with the shadow map, whose unit the second pass's texture takes).
+  // Otherwise it's the mesh's own draw, and the passes follow it as draws of
+  // their own (emu_PS2ShineFusedDrawn)
+  if (RQ_PS2SHINE_FUSED(curShaderStateFlags)) {
+    if (emu_InternalGetBlend() ||
+        (curShaderStateFlags & (SHADERFLAG_ALPHATEST | SHADERFLAG_SHADOWMAP)))
+      curShaderStateFlags &= ~SHADERFLAG_PS2SHINE;
+    else
+      emu_PS2NoteShineFused();
+  }
 }
 
 void EmuShader::ReevaluateLightingFlags(bool hasNormals) {

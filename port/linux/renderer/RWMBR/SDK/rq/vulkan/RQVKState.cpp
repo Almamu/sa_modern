@@ -1154,6 +1154,14 @@ bool PrepareDraw(VKShader *shader, VkPrimitiveTopology topology,
   if (!shader || !shader->vertexModule || !shader->pixelModule ||
       state.viewport[2] <= 0 || state.viewport[3] <= 0)
     return false;
+  // perf (#5791): RQ_PS2SHINE_FUSED's rounding, at the levels of the target
+  // drawn to (every colour target is ColourFormat's)
+  if (shader->vectorOffsets[SCV_TargetLevels] >= 0 &&
+      RQSetTargetLevels(Data(shader->block) +
+                            shader->vectorOffsets[SCV_TargetLevels],
+                        ColourFormat() == VK_FORMAT_R16G16B16A16_UNORM))
+    shader->blockDirty = true;
+
   VkCommandBuffer cmd = Cmd();
   bool hasDepth = TargetDepth(currentTarget) != nullptr;
   // the back buffer's samples (PC's Antialiasing), a render target's one

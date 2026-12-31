@@ -77,7 +77,12 @@ const char *const vectorNames[SCV_MAX] = {"AmbientLightColor",
                                           "ShadowTile0",
                                           "ShadowTile1",
                                           "ShadowTile2",
-                                          "ShadowNearTile"};
+                                          "ShadowNearTile",
+                                          "PS2ShineU",
+                                          "PS2ShineV",
+                                          "PS2ShineW",
+                                          "PS2ShineCombine",
+                                          "TargetLevels"};
 const char *const matrixNames[SCM_MAX] = {
     "ProjMatrix",   "ViewMatrix",  "ObjMatrix",   "NormalMatrix",
     "ShadowMatrix", "ShadowRing0", "ShadowRing1", "ShadowRing2"};

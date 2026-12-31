@@ -300,6 +300,32 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
   PXL("}");
 }
 
+// perf (#5791): the fused draw's colour (RQShader.h's RQ_PS2SHINE_FUSED): what
+// the mesh's draw and its two additive passes leave in the target, worked out
+// in one draw. The mesh's draw has no blending, so it writes its colour,
+// rounded to the target's levels (TargetLevels: 255, or 65535 with Smooth
+// Gradients' 16-bit targets); each pass (the PS2SHINE lines' colour, fogged to
+// black as the pass is) adds its own, clamped to 0-1 and rounded, as the
+// target's blend does. A sum of whole levels rounds to itself, and the clamp
+// at 1 of each addition is the clamp of the sum, so this is the passes' result
+// whatever was under the mesh. Alpha: the passes' 1
+static void BuildShineFusedPixel(unsigned int flags) {
+  PXL("highp vec3 ps2Levels = TargetLevels.xyz;");
+  PXL("highp vec3 ps2A = texture2D(EnvMap, Out_PCEnv.xy).xyz * "
+      "(PCEnvCombine.x * Out_PCEnv.z);");
+  PXL("highp vec3 ps2B = texture2D(ShineMap, Out_PS2Shine.xy).xyz * "
+      "(PS2ShineCombine.x * Out_PS2Shine.z);");
+  if (!RQHasCap(RQC_LowMemory) && (flags & SHADERFLAG_FOG)) {
+    PXL("ps2A = mix(ps2A, vec3(0.0), clamp(Out_FogAmt, 0.0, 1.0));");
+    PXL("ps2B = mix(ps2B, vec3(0.0), clamp(Out_FogAmt, 0.0, 1.0));");
+  }
+  PXL("highp vec3 ps2Sum = floor(clamp(fcolor.xyz, 0.0, 1.0) * ps2Levels + "
+      "0.5);");
+  PXL("ps2Sum += floor(clamp(ps2A, 0.0, 1.0) * ps2Levels + 0.5);");
+  PXL("ps2Sum += floor(clamp(ps2B, 0.0, 1.0) * ps2Levels + 0.5);");
+  PXL("fcolor = vec4(min(ps2Sum / ps2Levels, 1.0), 1.0);");
+}
+
 void BuildPixelSource(unsigned int flags) {
   if (flags & SHADERFLAG_SHADOWCASTER) {
     BuildShadowCasterPixelSource(flags);
@@ -332,6 +358,14 @@ void BuildPixelSource(unsigned int flags) {
       PXL("uniform sampler2D EnvMap;");
     PXL("varying mediump vec3 Out_PCEnv;");
     PXL("uniform lowp vec4 PCEnvCombine;");
+    // perf (#5791): the fused draw's second pass (its texture on unit 2) and
+    // the levels of the target's channels (the backend's, at each draw)
+    if (RQ_PS2SHINE_FUSED(flags)) {
+      PXL("uniform sampler2D ShineMap;");
+      PXL("varying mediump vec3 Out_PS2Shine;");
+      PXL("uniform lowp vec4 PS2ShineCombine;");
+      PXL("uniform highp vec4 TargetLevels;");
+    }
   }
   if (flags & SHADERFLAG_PCSPECULAR)
     PXL("varying lowp vec3 Out_PCSpec;");
@@ -440,7 +474,10 @@ void BuildPixelSource(unsigned int flags) {
   // (SHADERFLAG_PS2SHINE): the texture times the pass's colour, PCEnvCombine.x,
   // and the vertex's, Out_PCEnv.z (the specular map's black where the light
   // reflects away from the camera), in place of whatever the draw had
-  if ((flags & SHADERFLAG_PS2SHINE) == SHADERFLAG_PS2SHINE) {
+  if (RQ_PS2SHINE_FUSED(flags)) {
+    // the mesh's own colour, as the draw without the passes (BuildShineFused
+    // adds them after the fog)
+  } else if ((flags & SHADERFLAG_PS2SHINE) == SHADERFLAG_PS2SHINE) {
     PXL("lowp vec4 pcEnv = texture2D(EnvMap, Out_PCEnv.xy);");
     PXL("fcolor = vec4(pcEnv.xyz * (PCEnvCombine.x * Out_PCEnv.z), 1.0);");
   } else if (flags & SHADERFLAG_PCENVMAPS) {
@@ -483,6 +520,8 @@ void BuildPixelSource(unsigned int flags) {
     // PC: table fog is per pixel (D3DRS_FOGTABLEMODE): the factor is clamped
     // here, on the interpolated depth
     PXL("fcolor.xyz = mix(fcolor.xyz, FogColor, clamp(Out_FogAmt, 0.0, 1.0));");
+  if (RQ_PS2SHINE_FUSED(flags))
+    BuildShineFusedPixel(flags);
   // PC: no 2D "gamma" boost (item 1): Android's game brightened the HUD, fonts
   // and messages by half (emu_GammaSet around them in its Main.cpp and
   // hud.cpp); PC's draws them as they are, and SHADERFLAG_GAMMA is never set
@@ -511,6 +550,26 @@ static const char *DirLightName(unsigned int i, const char *what) {
   else
     snprintf(name, sizeof(name), "DirLight%u%s", i + 1, what);
   return name;
+}
+
+// PS2 Visuals (#5791): one car effect pass's texture coordinates
+// (VehicleShinePS2Pass) from the uniforms <name>U, <name>V, <name>W and
+// <name>Combine (its kind in y) into the varying out (RQES2ShaderBuilder's
+// PS2SHINE lines, the vertex stage's)
+static void BuildShinePassVertex(const char *name, const char *out) {
+  VTX("if (%sCombine.y < 0.5) {", name);
+  VTX("vec4 ps2In = vec4(Normal, 1.0);");
+  VTX("%s = vec3(dot(ps2In, %sU) + dot(TexCoord1, %sW.xy), "
+      "dot(ps2In, %sV) + dot(TexCoord1, %sW.zw), 1.0);",
+      out, name, name, name, name);
+  VTX("} else {");
+  VTX("vec3 ps2N = vec3(dot(Normal, %sU.xyz), dot(Normal, %sV.xyz), "
+      "dot(Normal, %sW.xyz));",
+      name, name, name);
+  VTX("vec3 ps2L = vec3(%sU.w, %sV.w, %sW.w);", name, name, name);
+  VTX("vec3 ps2R = ps2L - 2.0 * dot(ps2N, ps2L) * ps2N;");
+  VTX("%s = vec3(ps2R.xy * 0.5 + 0.5, ps2R.z < 0.0 ? 1.0 : 0.0);", out);
+  VTX("}");
 }
 
 void BuildVertexSource(unsigned int flags) {
@@ -598,6 +657,14 @@ void BuildVertexSource(unsigned int flags) {
     // map), the pixel shader's uniform too
     if ((flags & SHADERFLAG_PS2SHINE) == SHADERFLAG_PS2SHINE)
       VTX("uniform lowp vec4 PCEnvCombine;");
+    // perf (#5791): the fused draw's second pass
+    if (RQ_PS2SHINE_FUSED(flags)) {
+      VTX("uniform vec4 PS2ShineU;");
+      VTX("uniform vec4 PS2ShineV;");
+      VTX("uniform vec4 PS2ShineW;");
+      VTX("uniform lowp vec4 PS2ShineCombine;");
+      VTX("varying mediump vec3 Out_PS2Shine;");
+    }
   }
   // PS2 Visuals (#5791): the building colour's ambient term and largest value
   // (PCEnvU) and the material's colour (PCEnvV), never with an env map
@@ -710,18 +777,13 @@ void BuildVertexSource(unsigned int flags) {
     // by the three rows' xyz and the light's direction there (their w),
     // reflected, with Out_PCEnv.z 0 where the reflection goes away from the
     // camera
+    // perf (#5791): the fused draw (RQShader.h's RQ_PS2SHINE_FUSED) works
+    // out both of its passes' coordinates, the second's from the PS2Shine
+    // uniforms into Out_PS2Shine
     if ((flags & SHADERFLAG_PS2SHINE) == SHADERFLAG_PS2SHINE) {
-      VTX("if (PCEnvCombine.y < 0.5) {");
-      VTX("vec4 ps2In = vec4(Normal, 1.0);");
-      VTX("Out_PCEnv = vec3(dot(ps2In, PCEnvU) + dot(TexCoord1, PCEnvW.xy), "
-          "dot(ps2In, PCEnvV) + dot(TexCoord1, PCEnvW.zw), 1.0);");
-      VTX("} else {");
-      VTX("vec3 ps2N = vec3(dot(Normal, PCEnvU.xyz), dot(Normal, PCEnvV.xyz), "
-          "dot(Normal, PCEnvW.xyz));");
-      VTX("vec3 ps2L = vec3(PCEnvU.w, PCEnvV.w, PCEnvW.w);");
-      VTX("vec3 ps2R = ps2L - 2.0 * dot(ps2N, ps2L) * ps2N;");
-      VTX("Out_PCEnv = vec3(ps2R.xy * 0.5 + 0.5, ps2R.z < 0.0 ? 1.0 : 0.0);");
-      VTX("}");
+      BuildShinePassVertex("PCEnv", "Out_PCEnv");
+      if (RQ_PS2SHINE_FUSED(flags))
+        BuildShinePassVertex("PS2Shine", "Out_PS2Shine");
     } else if (flags & SHADERFLAG_PCENVMAPS) {
       if (flags & SHADERFLAG_PCENVMAP2)
         VTX("vec4 pcEnvIn = vec4(TexCoord1, 1.0, 1.0);")

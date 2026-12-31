@@ -328,6 +328,14 @@ bool PrepareDraw(MTLRQShader *shader, id<MTLRenderCommandEncoder> encoder,
   if (!shader || !shader->vertexFunction || !shader->pixelFunction ||
       state.viewport[2] <= 0 || state.viewport[3] <= 0)
     return false;
+  // perf (#5791): RQ_PS2SHINE_FUSED's rounding, at the levels of the target
+  // drawn to (every colour target is ColourFormat's)
+  if (shader->vectorOffsets[SCV_TargetLevels] >= 0 &&
+      RQSetTargetLevels(shader->block.data() +
+                            shader->vectorOffsets[SCV_TargetLevels],
+                        ColourFormat() == MTLPixelFormatRGBA16Unorm))
+    shader->blockDirty = true;
+
   bool hasDepth = TargetDepth(currentTarget) != nil;
   // the back buffer's samples (PC's Antialiasing), a render target's one
   unsigned samples = currentTarget ? 1 : BackSamples();

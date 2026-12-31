@@ -176,9 +176,12 @@ void Std140(const std::string &type, unsigned arraySize, unsigned &align,
   }
 }
 
-// #6025: the shadow map (SHADERFLAG_SHADOWMAP) on unit 2
+// #6025: the shadow map (SHADERFLAG_SHADOWMAP) on unit 2; perf (#5791):
+// RQ_PS2SHINE_FUSED's second pass's texture there too (never with the map)
 int SamplerSlot(const std::string &name) {
-  return name == "EnvMap" ? 1 : name == "ShadowMap" ? 2 : 0;
+  return name == "EnvMap"                            ? 1
+         : name == "ShadowMap" || name == "ShineMap" ? 2
+                                                     : 0;
 }
 
 } // namespace

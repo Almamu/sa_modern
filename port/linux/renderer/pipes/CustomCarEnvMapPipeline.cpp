@@ -378,6 +378,15 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     // paints stand in for. RWMBR's mesh draw sets the material from the
     // RpMaterial (_rwOpenGLLightsSetMaterialProperties), so the colour is
     // swapped for the draw
+    // PS2 Visuals (#5791): the PS2's passes, worked out from the material as
+    // it is (before its colour is swapped below)
+    VehicleShinePS2Pass passes[2];
+    RwInt32 numPasses = 0;
+    if (bShinePS2 && lighting)
+      numPasses = CVehicleShinePS2::GetPasses(
+          atomic, pMaterial,
+          (geometryFlags & rpGEOMETRYTEXTURED2) ? TRUE : FALSE, passes);
+
     RwRGBA savedColor = pMaterial->color;
     if (lighting) {
       RwRGBA color;
@@ -403,17 +412,14 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
       pMaterial->color = color;
     }
 
-    PortPipeDrawMesh(repEntry, mesh, flags);
+    // the mesh, then its PS2 passes (perf, #5791: in one draw where they can
+    // be fused)
+    if (numPasses > 0)
+      PortPipeDrawMeshWithShinePS2(repEntry, mesh, flags, passes, numPasses);
+    else
+      PortPipeDrawMesh(repEntry, mesh, flags);
 
     pMaterial->color = savedColor;
-
-    if (bShinePS2 && lighting) {
-      VehicleShinePS2Pass passes[2];
-      RwInt32 numPasses = CVehicleShinePS2::GetPasses(
-          atomic, pMaterial,
-          (geometryFlags & rpGEOMETRYTEXTURED2) ? TRUE : FALSE, passes);
-      PortPipeDrawMeshShinePS2(repEntry, mesh, passes, numPasses);
-    }
 
     if (bEnvMap1 || bEnvMap2)
       PortPipeResetEnvMap();
