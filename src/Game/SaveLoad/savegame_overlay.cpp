@@ -1135,8 +1135,28 @@ bool CPools::SaveObjectPool() {
   for (SlotNo = 0; (UInt32)SlotNo < NoOfSlots; SlotNo++) {
     pObject = GetObjectPool().GetSlot(SlotNo);
     if (pObject && pObject->ObjectCreatedBy == MISSION_OBJECT &&
+        !CSaveModContent::IsModModel(pObject->GetModelIndex()) &&
         CSaveTranslation::ModelToPc(pObject->GetModelIndex()) >= 0)
       NumObjects++;
+  }
+  // #6065: a mission object of a mod's model is none in PC's form and whole
+  // in the record (OBJECT_MODEL), its model by name; one a load hid is kept
+  // there until its pool slot holds another (SaveModContent.h)
+  for (int32 Slot : CSaveModContent::GetHiddenSlots(
+           CGenericGameStorage::BLOCK_POOLS, SaveExtension::OBJECT_MODEL)) {
+    int32 PoolSlot = Slot - SAVE_MOD_SLOT_OBJECT;
+    if (PoolSlot >= 0 && PoolSlot < (int32)NoOfSlots &&
+        GetObjectPool().GetSlot(PoolSlot) == nullptr) {
+      CSaveModContent::SaveModel(CGenericGameStorage::BLOCK_POOLS, Slot, -1);
+      const std::vector<uint8> *pHidden = CSaveModContent::GetHiddenData(
+          CGenericGameStorage::BLOCK_POOLS, Slot);
+      CSaveTranslation::Keep(CGenericGameStorage::BLOCK_POOLS,
+                             SaveExtension::OBJECT_MODEL, PoolSlot,
+                             pHidden->data(), pHidden->size(),
+                             SaveExtension::PRIORITY_NAMES);
+    } else {
+      CSaveModContent::Reuse(CGenericGameStorage::BLOCK_POOLS, Slot);
+    }
   }
 
   // unlike Android's, there's no data fence and no failing on no objects
@@ -1146,6 +1166,20 @@ bool CPools::SaveObjectPool() {
     pObject = ms_pObjectPool->GetSlot(SlotNo);
     if (pObject && pObject->ObjectCreatedBy == MISSION_OBJECT) {
       PoolIndex = GetObjectRef(pObject);
+      if (CSaveModContent::IsModModel(pObject->GetModelIndex())) {
+        uint8 kept[4 + sizeof(CObjectSaveStructure)];
+        CObjectSaveStructure structure;
+        structure.Construct(pObject);
+        memcpy(kept, &PoolIndex, 4);
+        memcpy(kept + 4, &structure, sizeof(structure));
+        CSaveModContent::SaveModel(CGenericGameStorage::BLOCK_POOLS,
+                                   SAVE_MOD_SLOT_OBJECT + SlotNo,
+                                   pObject->GetModelIndex());
+        CSaveTranslation::Keep(CGenericGameStorage::BLOCK_POOLS,
+                               SaveExtension::OBJECT_MODEL, SlotNo, kept,
+                               sizeof(kept), SaveExtension::PRIORITY_NAMES);
+        continue;
+      }
       ModelIndex = CSaveTranslation::ModelToPc(pObject->GetModelIndex());
       if (ModelIndex < 0) {
         uint8 kept[8 + sizeof(CObjectSaveStructure)];
@@ -1244,6 +1278,38 @@ bool CPools::LoadObjectPool() {
     memcpy(&PoolIndex, entry.data.data(), 4);
     memcpy(&ModelIndex, entry.data.data() + 4, 4);
     memcpy(&structure, entry.data.data() + 8, sizeof(structure));
+    if (PoolIndex < 0 ||
+        (PoolIndex >> POOL_INDEX_SHIFT) >= ms_pObjectPool->GetSize() ||
+        (UInt32)ModelIndex >= NUM_MODEL_INFOS ||
+        CModelInfo::GetModelInfo(ModelIndex) == nullptr)
+      continue;
+    if (ms_pObjectPool->GetSlot(PoolIndex >> POOL_INDEX_SHIFT) != nullptr)
+      CPopulation::ConvertToDummyObject(
+          ms_pObjectPool->GetSlot(PoolIndex >> POOL_INDEX_SHIFT));
+    pNewObject = new (PoolIndex) CObject(ModelIndex, false);
+    structure.Extract(pNewObject);
+    CWorld::Add(pNewObject);
+  }
+
+  // #6065: the mission objects of a mod's models (OBJECT_MODEL), by name;
+  // one whose model isn't loaded is hidden and kept (SaveModContent.h)
+  for (const SaveExtensionEntry &entry : CSaveTranslation::AllKept()) {
+    if (entry.block != CGenericGameStorage::BLOCK_POOLS ||
+        entry.kind != SaveExtension::OBJECT_MODEL ||
+        entry.data.size() != 4 + sizeof(CObjectSaveStructure))
+      continue;
+    int32 Slot = SAVE_MOD_SLOT_OBJECT + entry.slot;
+    ModelIndex = CSaveModContent::LoadModel(CGenericGameStorage::BLOCK_POOLS,
+                                            Slot, -1, "object");
+    if (CSaveModContent::IsHidden(CGenericGameStorage::BLOCK_POOLS, Slot)) {
+      CSaveModContent::HideData(CGenericGameStorage::BLOCK_POOLS, Slot,
+                                SaveExtension::OBJECT_MODEL, entry.data.data(),
+                                entry.data.size());
+      continue;
+    }
+    CObjectSaveStructure structure;
+    memcpy(&PoolIndex, entry.data.data(), 4);
+    memcpy(&structure, entry.data.data() + 4, sizeof(structure));
     if (PoolIndex < 0 ||
         (PoolIndex >> POOL_INDEX_SHIFT) >= ms_pObjectPool->GetSize() ||
         (UInt32)ModelIndex >= NUM_MODEL_INFOS ||
@@ -1856,9 +1922,24 @@ void CTheScripts::Save() {
     // #5949: with the PS2 asset set, an object brain's model as PC's; one PC's
     // map hasn't keeps the PS2's in the save's record
     script_brain_struct brain = ScriptsForBrains.ScriptBrainArray[loop];
-    if (CSaveTranslation::Active() &&
-        brain.TypeOfBrain == CScriptsForBrains::OBJECT_STREAMED &&
-        brain.StreamedScriptIndex >= 0) {
+    // #6065: a ped's or an object's brain for a mod's model (or one a load
+    // hid) has -1 in PC's form, which matches no entity, and its model's name
+    // in the record (SaveModContent.h)
+    bool bModelBrain =
+        (brain.TypeOfBrain == CScriptsForBrains::PED_STREAMED ||
+         brain.TypeOfBrain == CScriptsForBrains::OBJECT_STREAMED) &&
+        brain.StreamedScriptIndex >= 0;
+    if (bModelBrain && (CSaveModContent::IsHidden(
+                            CGenericGameStorage::BLOCK_SCRIPTS, (int32)loop) ||
+                        CSaveModContent::IsModModel(
+                            brain.RandomPedData.PedModelOrPedGeneratorIndex))) {
+      CSaveModContent::SaveModel(
+          CGenericGameStorage::BLOCK_SCRIPTS, (int32)loop,
+          brain.RandomPedData.PedModelOrPedGeneratorIndex);
+      brain.RandomPedData.PedModelOrPedGeneratorIndex = -1;
+    } else if (CSaveTranslation::Active() &&
+               brain.TypeOfBrain == CScriptsForBrains::OBJECT_STREAMED &&
+               brain.StreamedScriptIndex >= 0) {
       int16 model = brain.RandomPedData.PedModelOrPedGeneratorIndex;
       int32 pcModel = CSaveTranslation::ModelToPc(model);
       if (pcModel < 0) {
@@ -1893,6 +1974,44 @@ void CTheScripts::Save() {
     }
     Int32 NewModelIndex = BuildingSwapArray[loop].NewModelIndex;
     Int32 OldModelIndex = BuildingSwapArray[loop].OldModelIndex;
+    // #6065: a swap to or from a mod's model is none in PC's form (PC 1.0
+    // would give the building a model it hasn't) and whole in the record
+    // (SWAP_MODEL), with the models' names; one a load hid is written again
+    // until its slot is used (SaveModContent.h)
+    int32 swapSlot = SAVE_MOD_SLOT_SWAP + 2 * (int32)loop;
+    if (EntType == SAVED_ENTITY_BUILDING &&
+        (CSaveModContent::IsModModel(NewModelIndex) ||
+         CSaveModContent::IsModModel(OldModelIndex))) {
+      Int32 kept[4] = {(Int32)EntType, (Int32)BuildingIndex, NewModelIndex,
+                       OldModelIndex};
+      CSaveModContent::SaveModel(CGenericGameStorage::BLOCK_SCRIPTS, swapSlot,
+                                 NewModelIndex);
+      CSaveModContent::SaveModel(CGenericGameStorage::BLOCK_SCRIPTS,
+                                 swapSlot + 1, OldModelIndex);
+      CSaveTranslation::Keep(CGenericGameStorage::BLOCK_SCRIPTS,
+                             SaveExtension::SWAP_MODEL, (int32)loop, kept,
+                             sizeof(kept), SaveExtension::PRIORITY_NAMES);
+      EntType = SAVED_ENTITY_NONE;
+      BuildingIndex = 0;
+      NewModelIndex = OldModelIndex = -1;
+    } else if (const std::vector<uint8> *pHidden =
+                   CSaveModContent::GetHiddenData(
+                       CGenericGameStorage::BLOCK_SCRIPTS, swapSlot)) {
+      if (EntType == SAVED_ENTITY_NONE) {
+        CSaveModContent::SaveModel(CGenericGameStorage::BLOCK_SCRIPTS, swapSlot,
+                                   -1);
+        CSaveModContent::SaveModel(CGenericGameStorage::BLOCK_SCRIPTS,
+                                   swapSlot + 1, -1);
+        CSaveTranslation::Keep(CGenericGameStorage::BLOCK_SCRIPTS,
+                               SaveExtension::SWAP_MODEL, (int32)loop,
+                               pHidden->data(), pHidden->size(),
+                               SaveExtension::PRIORITY_NAMES);
+      } else {
+        CSaveModContent::Reuse(CGenericGameStorage::BLOCK_SCRIPTS, swapSlot);
+        CSaveModContent::Reuse(CGenericGameStorage::BLOCK_SCRIPTS,
+                               swapSlot + 1);
+      }
+    }
     // #5949: with the PS2 asset set, the building as PC's (by its model and
     // place) and the models as PC's; a swap PC's map has no equal for is none
     // in PC's form and kept in the save's record
@@ -1977,17 +2096,62 @@ void CTheScripts::Save() {
                                               sizeof(EntityIndex));
   }
 
-  for (loop = 0; loop < NUM_VEHICLE_MODELS_BLOCKED_BY_SCRIPT; loop++)
-    CGenericGameStorage::SaveDataToWorkBuffer(
-        &VehicleModelsBlockedByScript[loop], sizeof(Int32));
+  // #6065: a mod's vehicle model the scripts block is none (-1) in PC's form
+  // and named in the record; a hidden one is named again until its slot is
+  // used (SaveModContent.h)
+  for (loop = 0; loop < NUM_VEHICLE_MODELS_BLOCKED_BY_SCRIPT; loop++) {
+    Int32 Blocked = VehicleModelsBlockedByScript[loop];
+    int32 blockedSlot = SAVE_MOD_SLOT_BLOCKED + (int32)loop;
+    if (CSaveModContent::IsHidden(CGenericGameStorage::BLOCK_SCRIPTS,
+                                  blockedSlot) &&
+        Blocked != -1)
+      CSaveModContent::Reuse(CGenericGameStorage::BLOCK_SCRIPTS, blockedSlot);
+    if (CSaveModContent::IsHidden(CGenericGameStorage::BLOCK_SCRIPTS,
+                                  blockedSlot) ||
+        CSaveModContent::IsModModel(Blocked)) {
+      CSaveModContent::SaveModel(CGenericGameStorage::BLOCK_SCRIPTS,
+                                 blockedSlot, Blocked);
+      Blocked = -1;
+    }
+    CGenericGameStorage::SaveDataToWorkBuffer(&Blocked, sizeof(Int32));
+  }
 
   for (loop = 0; loop < NUM_CONNECT_LODS_OBJECTS; loop++)
     CGenericGameStorage::SaveDataToWorkBuffer(&ScriptConnectLodsObjects[loop],
                                               sizeof(connect_lods_objects));
 
-  for (loop = 0; loop < NUM_ATTACHED_ANIM_GROUPS; loop++)
+  // #6065: an animation group attached to a mod's ped is none in PC's form
+  // (PC 1.0 would attach it to a model it hasn't) and whole in the record
+  // (ANIMGROUP_MODEL), the ped by name; a hidden one is written again until
+  // its slot is used (SaveModContent.h)
+  for (loop = 0; loop < NUM_ATTACHED_ANIM_GROUPS; loop++) {
+    anim_group_attached_to_char Attached = ScriptAttachedAnimGroups[loop];
+    int32 groupSlot = SAVE_MOD_SLOT_ANIM_GROUP + (int32)loop;
+    const std::vector<uint8> *pHidden = CSaveModContent::GetHiddenData(
+        CGenericGameStorage::BLOCK_SCRIPTS, groupSlot);
+    if (pHidden && Attached.CharModelIndex != -1) {
+      CSaveModContent::Reuse(CGenericGameStorage::BLOCK_SCRIPTS, groupSlot);
+      pHidden = nullptr;
+    }
+    if (pHidden) {
+      CSaveModContent::SaveModel(CGenericGameStorage::BLOCK_SCRIPTS, groupSlot,
+                                 -1);
+      CSaveTranslation::Keep(CGenericGameStorage::BLOCK_SCRIPTS,
+                             SaveExtension::ANIMGROUP_MODEL, (int32)loop,
+                             pHidden->data(), pHidden->size(),
+                             SaveExtension::PRIORITY_NAMES);
+    } else if (CSaveModContent::IsModModel(Attached.CharModelIndex)) {
+      CSaveModContent::SaveModel(CGenericGameStorage::BLOCK_SCRIPTS, groupSlot,
+                                 Attached.CharModelIndex);
+      CSaveTranslation::Keep(CGenericGameStorage::BLOCK_SCRIPTS,
+                             SaveExtension::ANIMGROUP_MODEL, (int32)loop,
+                             &Attached, sizeof(Attached),
+                             SaveExtension::PRIORITY_NAMES);
+      Attached.CharModelIndex = -1;
+    }
     CGenericGameStorage::SaveDataToWorkBuffer(
-        &ScriptAttachedAnimGroups[loop], sizeof(anim_group_attached_to_char));
+        &Attached, sizeof(anim_group_attached_to_char));
+  }
 
   CGenericGameStorage::SaveDataToWorkBuffer(&bUsingAMultiScriptFile,
                                             sizeof(bUsingAMultiScriptFile));
@@ -2155,9 +2319,24 @@ void CTheScripts::Load() {
     // #5949: with the PS2 asset set, an object brain's model as the running
     // game's, or the one the save's record kept
     script_brain_struct &brain = ScriptsForBrains.ScriptBrainArray[loop];
-    if (CSaveTranslation::Active() &&
-        brain.TypeOfBrain == CScriptsForBrains::OBJECT_STREAMED &&
-        brain.StreamedScriptIndex >= 0) {
+    // #6065: a brain for a mod's model has -1 in PC's form and its model's
+    // name in the record; with the name not loaded it stays -1, hidden
+    // (SaveModContent.h)
+    bool bModelBrain =
+        (brain.TypeOfBrain == CScriptsForBrains::PED_STREAMED ||
+         brain.TypeOfBrain == CScriptsForBrains::OBJECT_STREAMED) &&
+        brain.StreamedScriptIndex >= 0;
+    if (bModelBrain && brain.RandomPedData.PedModelOrPedGeneratorIndex == -1 &&
+        CSaveTranslation::Kept(CGenericGameStorage::BLOCK_SCRIPTS,
+                               SaveExtension::MODEL_NAME, (int32)loop)) {
+      brain.RandomPedData.PedModelOrPedGeneratorIndex =
+          (int16)CSaveModContent::LoadModel(
+              CGenericGameStorage::BLOCK_SCRIPTS, (int32)loop, -1,
+              brain.TypeOfBrain == CScriptsForBrains::PED_STREAMED ? "ped"
+                                                                   : "object");
+    } else if (CSaveTranslation::Active() &&
+               brain.TypeOfBrain == CScriptsForBrains::OBJECT_STREAMED &&
+               brain.StreamedScriptIndex >= 0) {
       const SaveExtensionEntry *pKept =
           CSaveTranslation::Kept(CGenericGameStorage::BLOCK_SCRIPTS,
                                  SaveExtension::BRAIN, (int32)loop);
@@ -2194,9 +2373,50 @@ void CTheScripts::Load() {
     CGenericGameStorage::LoadDataFromWorkBuffer(
         &BuildingSwapArray[loop].OldModelIndex, sizeof(Int32));
 
+    // #6065: a swap to or from a mod's model is none in PC's form and whole in
+    // the record, its models by name; hidden while a name isn't loaded, and
+    // kept for the next save (SaveModContent.h)
+    const SaveExtensionEntry *pSwapKept =
+        EntType == SAVED_ENTITY_NONE
+            ? CSaveTranslation::Kept(CGenericGameStorage::BLOCK_SCRIPTS,
+                                     SaveExtension::SWAP_MODEL, (int32)loop)
+            : nullptr;
+    if (pSwapKept && pSwapKept->data.size() == 4 * sizeof(Int32)) {
+      int32 values[4];
+      memcpy(values, pSwapKept->data.data(), sizeof(values));
+      int32 swapSlot = SAVE_MOD_SLOT_SWAP + 2 * (int32)loop;
+      int32 newModel = CSaveModContent::LoadModel(
+          CGenericGameStorage::BLOCK_SCRIPTS, swapSlot, values[2]);
+      int32 oldModel = CSaveModContent::LoadModel(
+          CGenericGameStorage::BLOCK_SCRIPTS, swapSlot + 1, values[3]);
+      bool bNewHidden = CSaveModContent::IsHidden(
+          CGenericGameStorage::BLOCK_SCRIPTS, swapSlot);
+      bool bOldHidden = CSaveModContent::IsHidden(
+          CGenericGameStorage::BLOCK_SCRIPTS, swapSlot + 1);
+      if (bNewHidden || bOldHidden) {
+        CSaveModContent::HideData(CGenericGameStorage::BLOCK_SCRIPTS, swapSlot,
+                                  SaveExtension::SWAP_MODEL, values,
+                                  sizeof(values));
+        if (!bNewHidden && CSaveModContent::IsModModel(newModel))
+          CSaveModContent::HideName(CGenericGameStorage::BLOCK_SCRIPTS,
+                                    swapSlot,
+                                    CModelInfo::GetModelName(newModel));
+        if (!bOldHidden && CSaveModContent::IsModModel(oldModel))
+          CSaveModContent::HideName(CGenericGameStorage::BLOCK_SCRIPTS,
+                                    swapSlot + 1,
+                                    CModelInfo::GetModelName(oldModel));
+      } else {
+        EntType = (UInt32)values[0];
+        BuildingIndex = (UInt32)values[1];
+        BuildingSwapArray[loop].NewModelIndex = newModel;
+        BuildingSwapArray[loop].OldModelIndex = oldModel;
+      }
+    }
+
     // #5949: with the PS2 asset set, PC's building and models as the running
-    // game's, or the swap the save's record kept
-    if (CSaveTranslation::Active()) {
+    // game's, or the swap the save's record kept (#6065: not a mod's, whose
+    // models are the running game's already)
+    if (CSaveTranslation::Active() && pSwapKept == nullptr) {
       const SaveExtensionEntry *pKept = CSaveTranslation::Kept(
           CGenericGameStorage::BLOCK_SCRIPTS, SaveExtension::SWAP, (int32)loop);
       if (pKept && pKept->data.size() == 4 * sizeof(Int32)) {
@@ -2330,9 +2550,15 @@ void CTheScripts::Load() {
     }
   }
 
-  for (loop = 0; loop < NUM_VEHICLE_MODELS_BLOCKED_BY_SCRIPT; loop++)
+  for (loop = 0; loop < NUM_VEHICLE_MODELS_BLOCKED_BY_SCRIPT; loop++) {
     CGenericGameStorage::LoadDataFromWorkBuffer(
         &VehicleModelsBlockedByScript[loop], sizeof(Int32));
+    // #6065: a mod's vehicle by name, -1 (hidden) while it isn't loaded
+    if (VehicleModelsBlockedByScript[loop] == -1)
+      VehicleModelsBlockedByScript[loop] = CSaveModContent::LoadModel(
+          CGenericGameStorage::BLOCK_SCRIPTS,
+          SAVE_MOD_SLOT_BLOCKED + (int32)loop, -1, "vehicle");
+  }
 
   for (loop = 0; loop < NUM_CONNECT_LODS_OBJECTS; loop++)
     CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptConnectLodsObjects[loop],
@@ -2341,6 +2567,29 @@ void CTheScripts::Load() {
   for (loop = 0; loop < NUM_ATTACHED_ANIM_GROUPS; loop++) {
     CGenericGameStorage::LoadDataFromWorkBuffer(
         &ScriptAttachedAnimGroups[loop], sizeof(anim_group_attached_to_char));
+    // #6065: a group attached to a mod's ped is none in PC's form and whole in
+    // the record, the ped by name; hidden (and kept for the next save) while
+    // the ped isn't loaded
+    if (ScriptAttachedAnimGroups[loop].CharModelIndex == -1) {
+      const SaveExtensionEntry *pKept =
+          CSaveTranslation::Kept(CGenericGameStorage::BLOCK_SCRIPTS,
+                                 SaveExtension::ANIMGROUP_MODEL, (int32)loop);
+      if (pKept && pKept->data.size() == sizeof(anim_group_attached_to_char)) {
+        int32 groupSlot = SAVE_MOD_SLOT_ANIM_GROUP + (int32)loop;
+        anim_group_attached_to_char Attached;
+        memcpy(&Attached, pKept->data.data(), sizeof(Attached));
+        int32 model = CSaveModContent::LoadModel(
+            CGenericGameStorage::BLOCK_SCRIPTS, groupSlot, -1, "ped");
+        if (model == -1)
+          CSaveModContent::HideData(CGenericGameStorage::BLOCK_SCRIPTS,
+                                    groupSlot, SaveExtension::ANIMGROUP_MODEL,
+                                    &Attached, sizeof(Attached));
+        else {
+          Attached.CharModelIndex = model;
+          ScriptAttachedAnimGroups[loop] = Attached;
+        }
+      }
+    }
     // a model the game doesn't have, or a group name with no end, attaches
     // nothing
     if (ScriptAttachedAnimGroups[loop].CharModelIndex != -1 &&

@@ -18,6 +18,8 @@ std::map<std::pair<uint8, int32>, CSaveModContent::ModelName>
     CSaveModContent::ms_hidden;
 std::map<std::pair<uint8, int32>, CSaveModContent::Colours>
     CSaveModContent::ms_replacedColours;
+std::map<std::pair<uint8, int32>, CSaveModContent::HiddenData>
+    CSaveModContent::ms_hiddenData;
 int32 CSaveModContent::ms_nNumMissing;
 
 bool CSaveModContent::IsModModel(int32 model) {
@@ -26,8 +28,11 @@ bool CSaveModContent::IsModModel(int32 model) {
   if (!CModelInfo::IsModelIndexValid(model))
     return false;
   CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(model);
-  return pModelInfo && pModelInfo->GetModelType() == MI_TYPE_VEHICLE &&
-         !CVehicleModelInfo::IsStockVehicleModel(model);
+  if (pModelInfo == nullptr)
+    return false;
+  if (pModelInfo->GetModelType() == MI_TYPE_VEHICLE)
+    return !CVehicleModelInfo::IsStockVehicleModel(model);
+  return !CSaveTranslation::Active() && !CSaveTranslation::IsPcModel(model);
 }
 
 int32 CSaveModContent::SaveModel(uint8 block, int32 slot, int32 model) {
@@ -47,7 +52,8 @@ int32 CSaveModContent::SaveModel(uint8 block, int32 slot, int32 model) {
   return CVehicleModelInfo::GetStockLookAlike(model);
 }
 
-int32 CSaveModContent::LoadModel(uint8 block, int32 slot, int32 pcModel) {
+int32 CSaveModContent::LoadModel(uint8 block, int32 slot, int32 pcModel,
+                                 const char *pKind) {
   const SaveExtensionEntry *pKept =
       CSaveTranslation::Kept(block, SaveExtension::MODEL_NAME, slot);
   if (pKept == nullptr || pKept->data.empty())
@@ -66,7 +72,8 @@ int32 CSaveModContent::LoadModel(uint8 block, int32 slot, int32 pcModel) {
     return model;
   }
   ms_hidden[std::make_pair(block, slot)] = name;
-  ReportMissing(GetModelKind(block), name.text, block);
+  ReportMissing(pKind ? pKind : GetModelKind(block, slot), name.text, block,
+                slot);
   PortLogInfo("saves: block %d's slot %d is the model %s, which isn't "
               "loaded: it's hidden and kept (#6065)\n",
               (int)block, (int)slot, name.text);
@@ -117,11 +124,39 @@ void CSaveModContent::LoadColours(uint8 block, int32 slot, uint8 *pColours,
   ms_replacedColours[std::make_pair(block, slot)] = replaced;
   ModelName name;
   snprintf(name.text, sizeof(name.text), "%d (replaced)", (int)missing);
-  ReportMissing("colour", name.text, block);
+  ReportMissing("colour", name.text, block, slot);
   PortLogInfo("saves: block %d's slot %d has the colour %d, which carcols.dat "
               "hasn't: PC's form's nearest stock colours stand in, and the "
               "real ones are kept (#6065)\n",
               (int)block, (int)slot, (int)missing);
+}
+
+void CSaveModContent::HideData(uint8 block, int32 slot, uint8 kind,
+                               const void *pData, size_t size) {
+  HiddenData &hidden = ms_hiddenData[std::make_pair(block, slot)];
+  hidden.kind = kind;
+  hidden.data.assign(static_cast<const uint8 *>(pData),
+                     static_cast<const uint8 *>(pData) + size);
+}
+
+void CSaveModContent::HideName(uint8 block, int32 slot, const char *pName) {
+  ModelName name;
+  snprintf(name.text, sizeof(name.text), "%s", pName);
+  ms_hidden[std::make_pair(block, slot)] = name;
+}
+
+std::vector<int32> CSaveModContent::GetHiddenSlots(uint8 block, uint8 kind) {
+  std::vector<int32> slots;
+  for (const auto &hidden : ms_hiddenData)
+    if (hidden.first.first == block && hidden.second.kind == kind)
+      slots.push_back(hidden.first.second);
+  return slots;
+}
+
+const std::vector<uint8> *CSaveModContent::GetHiddenData(uint8 block,
+                                                         int32 slot) {
+  auto found = ms_hiddenData.find(std::make_pair(block, slot));
+  return found != ms_hiddenData.end() ? &found->second.data : nullptr;
 }
 
 bool CSaveModContent::IsHidden(uint8 block, int32 slot) {
@@ -133,15 +168,18 @@ void CSaveModContent::Reuse(uint8 block, int32 slot) {
     ms_hidden.erase(std::make_pair(block, slot));
   if (!ms_replacedColours.empty())
     ms_replacedColours.erase(std::make_pair(block, slot));
+  if (!ms_hiddenData.empty())
+    ms_hiddenData.erase(std::make_pair(block, slot));
 }
 
 void CSaveModContent::Clear() {
   ms_hidden.clear();
   ms_replacedColours.clear();
+  ms_hiddenData.clear();
   ms_nNumMissing = 0;
 }
 
-const char *CSaveModContent::GetWhere(uint8 block) {
+const char *CSaveModContent::GetWhere(uint8 block, int32 slot) {
   switch (block) {
   case CGenericGameStorage::BLOCK_GARAGES:
     return "garage";
@@ -149,18 +187,36 @@ const char *CSaveModContent::GetWhere(uint8 block) {
     return "car generator";
   case CGenericGameStorage::BLOCK_PICKUPS:
     return "pickup";
+  case CGenericGameStorage::BLOCK_POOLS:
+    return "mission object";
+  case CGenericGameStorage::BLOCK_SCRIPTS:
+    if (slot >= SAVE_MOD_SLOT_BLOCKED)
+      return "vehicle the scripts block";
+    if (slot >= SAVE_MOD_SLOT_ANIM_GROUP)
+      return "animation group";
+    if (slot >= SAVE_MOD_SLOT_SWAP)
+      return "building swap";
+    return "script brain";
   default:
     return "save";
   }
 }
 
-const char *CSaveModContent::GetModelKind(uint8 block) {
+const char *CSaveModContent::GetModelKind(uint8 block, int32 slot) {
   switch (block) {
   case CGenericGameStorage::BLOCK_GARAGES:
   case CGenericGameStorage::BLOCK_CARGENERATORS:
     return "vehicle";
   case CGenericGameStorage::BLOCK_PICKUPS:
     return "pickup";
+  case CGenericGameStorage::BLOCK_POOLS:
+    return "object";
+  case CGenericGameStorage::BLOCK_SCRIPTS:
+    if (slot >= SAVE_MOD_SLOT_BLOCKED)
+      return "vehicle";
+    if (slot >= SAVE_MOD_SLOT_ANIM_GROUP)
+      return "ped";
+    return "object";
   default:
     return "object";
   }
@@ -173,9 +229,9 @@ void CSaveModContent::BeginLoad() {
 
 // gtasamf logs each (SAVE_MISSING, with the pack that last had the name)
 void CSaveModContent::ReportMissing(const char *pKind, const char *pName,
-                                    uint8 block) {
+                                    uint8 block, int32 slot) {
   ms_nNumMissing++;
-  gtasamf_embed_missing_report(pKind, pName, GetWhere(block));
+  gtasamf_embed_missing_report(pKind, pName, GetWhere(block, slot));
 }
 
 void CSaveModContent::ShowNotice() {

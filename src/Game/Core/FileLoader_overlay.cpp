@@ -57,6 +57,7 @@
 #include "../RwStuff/MemoryMgr.h"
 #include "../RwStuff/TxdStore.h"
 #include "../RwStuff/VisibilityPlugins.h"
+#include "../SaveLoad/SaveTranslation.h" // IsPcModel (#6065)
 #include "../Vehicles/train.h"
 #include <new>
 #include <stdint.h>
@@ -299,8 +300,7 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
     } else {
       // #6064: a model whose id has no place is left out (IsModelIdLoadable)
       if (status >= LOADING_OBJECTS && status <= LOADING_PEDS &&
-          status != LOADING_MLO &&
-          !IsModelIdLoadable(pLine, status == LOADING_PEDS, strFilename))
+          status != LOADING_MLO && !IsModelIdLoadable(pLine, strFilename))
         continue;
       // nothing reads maxIndex or minIndex
       index = -1;
@@ -364,27 +364,21 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
 }
 
 // New (#6064): whether an .ide line's model (its first number) has a place:
-// an id in the model info table (PC wrote past its NUM_MODEL_INFOS) and a
-// ped's below DARKEL_NUM_MODELS (CDarkel's kills by model). #6065: the ids past
-// the stock ranges (MODEL_ID_EXTRA_START up to NUM_MODEL_INFOS, ModelInfo.h)
-// too, for vehicles as well as the other kinds; the ids between them are the
-// other kinds' streaming ids. Another is left out, said in the log
-bool CFileLoader::IsModelIdLoadable(const char *pLine, bool bPed,
-                                    const char *pFilename) {
+// an id in the model info table (PC wrote past its NUM_MODEL_INFOS). #6065:
+// the ids past the stock ranges (MODEL_ID_EXTRA_START up to NUM_MODEL_INFOS,
+// ModelInfo.h) too, for every kind; the ids between them are the other kinds'
+// streaming ids. A ped's id was below CDarkel's 800 kills by model, which
+// count every id now. Another is left out, said in the log
+bool CFileLoader::IsModelIdLoadable(const char *pLine, const char *pFilename) {
   int32 id = -1;
   if (sscanf(pLine, "%d", &id) != 1)
     return true; // the loader's own parse says what's wrong with it
-  if (bPed ? id >= 0 && id < DARKEL_NUM_MODELS
-           : CModelInfo::IsModelIndexValid(id))
+  if (CModelInfo::IsModelIndexValid(id))
     return true;
-  if (bPed)
-    PortLogWarn("%s: ped model %d is outside 0-%d; its line is left out\n",
-                pFilename, id, DARKEL_NUM_MODELS - 1);
-  else
-    PortLogWarn("%s: model %d is outside 0-%d and %d-%d; its line is left "
-                "out\n",
-                pFilename, id, MODEL_ID_STOCK_END - 1, MODEL_ID_EXTRA_START,
-                NUM_MODEL_INFOS - 1);
+  PortLogWarn("%s: model %d is outside 0-%d and %d-%d; its line is left "
+              "out\n",
+              pFilename, id, MODEL_ID_STOCK_END - 1, MODEL_ID_EXTRA_START,
+              NUM_MODEL_INFOS - 1);
   return false;
 }
 
@@ -1762,7 +1756,7 @@ int32 CFileLoader::LoadPedObject(const char *pLine) {
   pModel->SetAnimFile(animFileName);
   pModel->SetColModel(&CTempColModels::ms_colModelPed1, false);
 
-  pModel->SetDefaultPedType(CPedType::FindPedType(pedtype));
+  ePedType type = CPedType::FindPedType(pedtype);
   pModel->SetDefaultPedStats(CPedStats::GetPedStatType(pedstats));
 
   for (int32 i = 0; i < CAnimManager::GetNumAnimAssocDefinitions(); i++) {
@@ -1772,24 +1766,93 @@ int32 CFileLoader::LoadPedObject(const char *pLine) {
     }
   }
 
+  audioPedTypeNum = CAEPedSpeechAudioEntity::GetAudioPedType(audioPedType);
+  Int16 firstVoiceNum =
+      CAEPedSpeechAudioEntity::GetVoice(firstVoice, audioPedTypeNum);
+  Int16 lastVoiceNum =
+      CAEPedSpeechAudioEntity::GetVoice(lastVoice, audioPedTypeNum);
+
+  // #6065: a mod's ped (one PC 1.0 hasn't: past PC's ped ids, or at an id
+  // data\pc-map.txt has no model at) whose line names a ped type, an
+  // animation group or a voice the game hasn't takes a stock look-alike's
+  // (FindPedLookAlike). PC took the type past its table, the group past the
+  // groups and the voice as -1; PC's own peds keep that (BMYMIB's and the
+  // special characters' voices are -1)
+  bool bType = type < PEDTYPE_LAST_PEDTYPE;
+  bool bAnimGroup = animGrp < CAnimManager::GetNumAnimAssocDefinitions();
+  bool bVoice = audioPedTypeNum >= 0 && firstVoiceNum >= 0 && lastVoiceNum >= 0;
+  if ((!bType || !bAnimGroup || !bVoice) &&
+      (id > MODEL_SPECIAL10 || !CSaveTranslation::IsPcModel(id))) {
+    int32 lookAlike =
+        FindPedLookAlike(id, bType ? type : -1, bAnimGroup ? animGrp : -1,
+                         bVoice ? audioPedTypeNum : -1);
+    if (lookAlike >= 0) {
+      CPedModelInfo *pLookAlike =
+          AsPedModelInfo(CModelInfo::GetModelInfo(lookAlike));
+      if (!bType)
+        type = pLookAlike->GetDefaultPedType();
+      if (!bAnimGroup)
+        animGrp = pLookAlike->GetMotionAnimGroup();
+      if (!bVoice) {
+        audioPedTypeNum = pLookAlike->GetAudioPedType();
+        firstVoiceNum = pLookAlike->GetFirstVoice();
+        lastVoiceNum = pLookAlike->GetLastVoice();
+      }
+      PortLogInfo("peds: %s (%d) takes %s's%s%s%s (#6065)\n", name, id,
+                  CModelInfo::GetModelName(lookAlike), bType ? "" : " ped type",
+                  bAnimGroup ? "" : " animation group",
+                  bVoice ? "" : " voices");
+    }
+  }
+
+  pModel->SetDefaultPedType(type);
   pModel->SetMotionAnimGroup(animGrp);
   pModel->SetCanDriveCars(bDrivesCars);
   pModel->SetFlags(Flags);
   pModel->SetRadioStations(radio1 + 1, radio2 + 1);
   pModel->SetRace(CPopulation::FindPedRaceFromName(name));
 
-  audioPedTypeNum = CAEPedSpeechAudioEntity::GetAudioPedType(audioPedType);
   // peds.ide's SBFYSTR and SWFYSTR lines, which gave them SBFYST's and SWFYST's
   // voices, are fixed in the file (sa_data_files, which every release ships,
   // #5544); they were corrected here (from SilentPatch) until then
   pModel->SetAudioPedType(audioPedTypeNum);
-  pModel->SetFirstVoice(
-      CAEPedSpeechAudioEntity::GetVoice(firstVoice, audioPedTypeNum));
-  pModel->SetLastVoice(
-      CAEPedSpeechAudioEntity::GetVoice(lastVoice, audioPedTypeNum));
+  pModel->SetFirstVoice(firstVoiceNum);
+  pModel->SetLastVoice(lastVoiceNum);
   pModel->SetNextVoice(pModel->GetFirstVoice());
 
   return id;
+}
+
+// New (#6065): a stock ped for a ped line that names a type, an animation
+// group or voices the game hasn't: among the peds below the special
+// characters (MODEL_SPECIAL01), the player's left out, that the .ide files
+// loaded before it with all three, the one with the most of the line's others
+// the same (its type, group and voices' kind; -1 for one it doesn't give), the
+// first by id on a tie. -1 when none is loaded
+int32 CFileLoader::FindPedLookAlike(int32 id, int32 type, int32 animGroup,
+                                    int32 audioType) {
+  int32 best = -1;
+  int32 bestScore = -1;
+  for (int32 i = 1; i < MODEL_SPECIAL01; i++) {
+    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(i);
+    if (i == id || pModelInfo == nullptr ||
+        pModelInfo->GetModelType() != MI_TYPE_PED)
+      continue;
+    CPedModelInfo *pPed = AsPedModelInfo(pModelInfo);
+    if (pPed->GetDefaultPedType() >= PEDTYPE_LAST_PEDTYPE ||
+        pPed->GetMotionAnimGroup() >=
+            CAnimManager::GetNumAnimAssocDefinitions() ||
+        pPed->GetAudioPedType() < 0 || pPed->GetFirstVoice() < 0)
+      continue;
+    int32 score = (pPed->GetDefaultPedType() == type) +
+                  (pPed->GetMotionAnimGroup() == animGroup) +
+                  (pPed->GetAudioPedType() == audioType);
+    if (score > bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  }
+  return best;
 }
 
 void CFileLoader::LoadTXDParent(const char *pLine) {
