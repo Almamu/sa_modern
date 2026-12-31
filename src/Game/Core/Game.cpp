@@ -84,7 +84,6 @@
 #include "../RwStuff/lights.h"
 #include "../RwStuff/setup.h"
 #include "../SaveLoad/GenericGameStorage.h"
-#include "../SaveLoad/SaveModContent.h"
 #include "../Task/TaskAttack.h"
 #include "../Task/TaskBasic.h"
 #include "../Task/TaskJumpFall.h"
@@ -503,8 +502,6 @@ void CGame::InitialiseWhenRestarting() {
 
     if (CGenericGameStorage::GenericLoad(bWrongVersion)) {
       CTrain::InitTrains();
-      // #6065: what the load hid of a mod's, named once
-      CSaveModContent::ShowNotice();
     } else {
       int i;
       const int WaitLoopNumIterations = 50;
