@@ -42,7 +42,8 @@ DSFXParamEq aBassEqParams[3][2] = {
 // minigames' beats and the radio's place in a station are read from it. The
 // reckoning, its two results and the refill's two inputs now change under this
 // lock, held for microseconds (never across a decode)
-static PsMutex *PlayTimeLock; // PC's critical section (#6143)
+// #4427 (tsanA): a Win32 critical section until #6143
+PsMutex *CAEStreamingChannel::ms_pPlayTimeLock;
 
 // A fix of the ports' (#4427, armB). The stream thread
 // (CAEStreamThread::Service) hands a new track to the game's thread with no
@@ -58,7 +59,7 @@ static PsMutex *PlayTimeLock; // PC's critical section (#6143)
 // buffer's old bytes. These fences give the stores and loads PC's order, as
 // AESmoothFadeThread.cpp's do for the fade requests. The other hand-overs
 // between these threads are ordered already: PlayTrack's request crosses under
-// the stream thread's critical section, the play time under PlayTimeLock, a
+// the stream thread's critical section, the play time under ms_pPlayTimeLock, a
 // refill's bytes reach the mixer after the stream thread's next
 // GetCurrentPosition (the port's buffer lock), and what Play hands back (the
 // loop flag, the rate) is what the stream thread already has
@@ -80,7 +81,7 @@ CAEStreamingChannel::CAEStreamingChannel(IDirectSound *pDirectSound,
       m_pCurrentStream(nullptr), m_pNextStream(nullptr),
       m_trackStatus(STREAM_STATUS_STOPPED), m_lStreamTime(0),
       m_lStoppingFrameCount(0), m_fEQScaleFactor(1.0f) {
-  PlayTimeLock = psMutexCreate();
+  ms_pPlayTimeLock = psMutexCreate();
 }
 
 CAEStreamingChannel::~CAEStreamingChannel() {
@@ -116,19 +117,19 @@ long CAEStreamingChannel::GetLength() {
 }
 
 long CAEStreamingChannel::UpdatePlayTime() {
-  psMutexLock(PlayTimeLock);
+  psMutexLock(ms_pPlayTimeLock);
   if (m_trackStatus != STREAM_STATUS_PLAYING &&
       m_trackStatus != STREAM_STATUS_STARTING) {
     m_lPlayTime = m_trackStatus;
     long Status = m_lPlayTime;
-    psMutexUnlock(PlayTimeLock);
+    psMutexUnlock(ms_pPlayTimeLock);
     return Status;
   }
 
   if (CAEAudioUtility::GetCurrentTimeInMilliseconds() - m_timeLastUpdate <
       1000) {
     long PlayTime = GetPlayTime();
-    psMutexUnlock(PlayTimeLock);
+    psMutexUnlock(ms_pPlayTimeLock);
     return PlayTime;
   }
 
@@ -162,7 +163,7 @@ long CAEStreamingChannel::UpdatePlayTime() {
   m_lPlayTime = m_lPlayTime > 0 ? m_lPlayTime : 0;
   m_timeLastUpdate = CAEAudioUtility::GetCurrentTimeInMilliseconds();
   long PlayTime = m_lPlayTime < 0 ? 0 : m_lPlayTime;
-  psMutexUnlock(PlayTimeLock);
+  psMutexUnlock(ms_pPlayTimeLock);
   return PlayTime;
 }
 
@@ -171,7 +172,7 @@ long CAEStreamingChannel::UpdatePlayTime() {
 long CAEStreamingChannel::GetPlayTime() {
   if (m_trackStatus == STREAM_STATUS_STARTING ||
       m_trackStatus == STREAM_STATUS_PLAYING) {
-    psMutexLock(PlayTimeLock);
+    psMutexLock(ms_pPlayTimeLock);
     long PlayTime;
     if (CAEAudioUtility::GetCurrentTimeInMilliseconds() - m_timeLastUpdate <
         1000)
@@ -180,7 +181,7 @@ long CAEStreamingChannel::GetPlayTime() {
                                m_timeLastUpdate);
     else
       PlayTime = UpdatePlayTime();
-    psMutexUnlock(PlayTimeLock);
+    psMutexUnlock(ms_pPlayTimeLock);
     return PlayTime;
   }
   return m_trackStatus;
@@ -365,13 +366,13 @@ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *stream,
     unsigned long read = FillBuffer(pAudio, dwBytes);
     // the stream time FillBuffer leaves and the slot it was written from (0:
     // the whole buffer from its start) change together for UpdatePlayTime
-    // (PlayTimeLock)
-    psMutexLock(PlayTimeLock);
+    // (ms_pPlayTimeLock)
+    psMutexLock(ms_pPlayTimeLock);
     // never NULL here: stream (checked above), or the next one FillBuffer
     // moved on to
     m_lStreamTime = m_pCurrentStream->GetStreamPlayTimeMs();
     m_lastWrittenSlot = 0;
-    psMutexUnlock(PlayTimeLock);
+    psMutexUnlock(ms_pPlayTimeLock);
     if (read != dwBytes) {
       memset(static_cast<char *>(pAudio) + read, 0, dwBytes - read);
       m_bNeedToFinish = true;
@@ -394,9 +395,9 @@ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *stream,
   // reached slot 1 and the next once-a-second read. The lowrider and dance
   // minigames' beats are read from that play time: their first arrows ran past
   // early, were judged missed, and came round again when the time jumped back
-  psMutexLock(PlayTimeLock);
+  psMutexLock(ms_pPlayTimeLock);
   m_lastWrittenSlot = 0;
-  psMutexUnlock(PlayTimeLock);
+  psMutexUnlock(ms_pPlayTimeLock);
 
   SetOriginalFrequency(m_pCurrentStream->GetSampleRate());
 
@@ -492,7 +493,7 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf,
   }
 
   // PC stored m_lStreamTime here; its callers now store it with the slot it was
-  // written from (PlayTimeLock)
+  // written from (ms_pPlayTimeLock)
   return read;
 }
 
@@ -660,11 +661,11 @@ void CAEStreamingChannel::Service() {
       return;
     } else if (!m_bNeedToFinish) {
       read = FillBuffer(m_pReadBuffer, STREAM_SLOT_SIZE);
-      psMutexLock(PlayTimeLock);
+      psMutexLock(ms_pPlayTimeLock);
       if (m_pCurrentStream)
         m_lStreamTime = m_pCurrentStream->GetStreamPlayTimeMs();
       m_lastWrittenSlot = playSlot;
-      psMutexUnlock(PlayTimeLock);
+      psMutexUnlock(ms_pPlayTimeLock);
     } else {
       m_trackStatus = STREAM_STATUS_STARVED;
       return;
