@@ -4,12 +4,14 @@
 // CdStreamWait asks gtasamf_embed_cd_busy)
 #include "GtasamfResources.h"
 
+#include "../Buildings/IplStore.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../Renderer/Streaming.h"
 #include "../RwStuff/TxdStore.h"
 #include "General.h"
 #include "PS2Assets.h"
 
+#include <ctype.h>
 #include <string.h>
 
 gtasamf_i32 CGtasamfResources::ArchiveCount() {
@@ -116,6 +118,21 @@ struct CGtasamfResources::Entries {
     if (!CGeneral::faststricmp(dot, ".txd")) {
       int32 slot = CTxdStore::FindTxdSlot(name);
       return slot >= 0 ? CStreaming::TxdResource(slot) : -1;
+    }
+    // gtasamf 0.7: a streamed IPL ("lan_stream3.ipl") gets a slot as
+    // LoadCdDirectory gives an archive's: the PS2 disc's map as a pack has 65
+    // that PC's archives haven't, whose buildings its text IPLs' LODs stand for
+    // (LoadScene's AddBuildingInstancesToWorld gave such a LOD no collision)
+    char lower[32];
+    size_t i = 0;
+    for (; name[i] != '\0'; i++)
+      lower[i] = (char)tolower((unsigned char)name[i]);
+    lower[i] = '\0';
+    if (!CGeneral::faststricmp(dot, ".ipl") && strstr(lower, "_stream")) {
+      int32 slot = CIplStore::FindIplSlot(name);
+      if (slot == -1)
+        slot = CIplStore::AddIplSlot(name);
+      return slot >= 0 ? CStreaming::IplResource(slot) : -1;
     }
     return -1;
   }
