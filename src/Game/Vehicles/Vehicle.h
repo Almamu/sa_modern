@@ -734,6 +734,10 @@ public:
   // return
   float GetMatrixPitch();
   float GetMatrixRoll();
+  // Whether the vehicle is a heli or a plane, the two that keep CHeli's and
+  // CPlane's flight heights at the same places (#6195). real name unknown:
+  // named for what it tests
+  bool IsHeliOrPlane() const;
   void RenderDriverAndPassengers();
   void ReduceVehicleDamage(float &fDamage);
   bool GetSpecialColModel();

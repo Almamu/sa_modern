@@ -579,7 +579,11 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    static_cast<CTrain *>(pVehicle)->m_nTrainFlags.bIsForcedToSlowDown =
+    // PC took any vehicle as a CTrain and set a bit of its own members. Only a
+    // train is slowed now: the rest do nothing (#6195)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_TRAIN)
+      return 0;
+    AsTrain(pVehicle)->m_nTrainFlags.bIsForcedToSlowDown =
         (ScriptParams[1] != 0);
     return 0;
   case COMMAND_IS_VEHICLE_ON_ALL_WHEELS:
@@ -798,8 +802,10 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    UpdateCompareFlag(
-        static_cast<CTrain *>(pVehicle)->m_nTrainFlags.bDirection);
+    // PC took any vehicle as a CTrain and read a bit of its own members as
+    // bDirection. A vehicle that isn't a train fails the test now (#6195)
+    UpdateCompareFlag(pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN &&
+                      AsTrain(pVehicle)->m_nTrainFlags.bDirection);
     return 0;
   case COMMAND_SET_AIRCRAFT_CARRIER_SAM_SITE:
     CollectParameters(1);
@@ -1076,15 +1082,23 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
+    // PC took any vehicle as a CTrain and read its own members as the train's
+    // track position. A vehicle that isn't a train fails the test now (#6195)
     LatestCmpFlagResult =
-        CTrain::IsNextStationAllowed(static_cast<CTrain *>(pVehicle));
+        pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN &&
+        CTrain::IsNextStationAllowed(AsTrain(pVehicle));
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
   case COMMAND_SKIP_TO_NEXT_ALLOWED_STATION:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    CTrain::SkipToNextAllowedStation(static_cast<CTrain *>(pVehicle));
+    // PC took any vehicle as a CTrain and moved it along a track worked out
+    // from its own members. Only a train skips now: the rest do nothing
+    // (#6195)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_TRAIN)
+      return 0;
+    CTrain::SkipToNextAllowedStation(AsTrain(pVehicle));
     return 0;
   case COMMAND_GET_STRING_WIDTH_WITH_NUMBER: {
     char TextLabel[10];

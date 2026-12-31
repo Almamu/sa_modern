@@ -394,12 +394,17 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
   case COMMAND_PLANE_ATTACK_PLAYER_USING_DOG_FIGHT:
     CollectParameters(3);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CHeli and wrote its m_MinHeightAboveTerrain
+    // past a car's, bike's, boat's or train's end (the pool slot's spare
+    // bytes); a plane keeps it at the same place, so it took it too. Only a
+    // heli or a plane flies this mission now: the rest do nothing (#6195)
+    if (!pVehicle->IsHeliOrPlane())
+      return 0;
     {
       float fMinHeightAboveTerrain = *(float *)&ScriptParams[2];
       pVehicle->AutoPilot.SetMission(
           CAutoPilot::MISSION_PLANE_DOG_FIGHT_PLAYER);
-      static_cast<CHeli *>(pVehicle)->m_MinHeightAboveTerrain =
-          fMinHeightAboveTerrain;
+      AsAutomobile(pVehicle)->SetMinHeightAboveTerrain(fMinHeightAboveTerrain);
     }
     return 0;
   case COMMAND_CAN_TRIGGER_GANG_WAR_WHEN_ON_A_MISSION:
@@ -903,10 +908,18 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
   case COMMAND_SET_PLANE_UNDERCARRIAGE_UP:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CPlane: SetGearUp and SetGearDown wrote its gear
+    // angle into a heli's search light or past any other's end, set the four
+    // wheels of CAutomobile's Damage (a car's own, or a bike's, boat's or
+    // train's members), and SetGearUp read pFlyingHandling, which only a plane
+    // or a heli has. Only a plane has an undercarriage now: the rest do
+    // nothing (#6195)
+    if (pVehicle->GetVehicleType() != VEHICLE_TYPE_PLANE)
+      return 0;
     if (ScriptParams[1])
-      static_cast<CPlane *>(pVehicle)->SetGearUp();
+      AsPlane(pVehicle)->SetGearUp();
     else
-      static_cast<CPlane *>(pVehicle)->SetGearDown();
+      AsPlane(pVehicle)->SetGearDown();
     return 0;
   case COMMAND_DISABLE_ALL_ENTRY_EXITS:
     CollectParameters(1);
@@ -1452,7 +1465,12 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
   case COMMAND_GET_PLANE_UNDERCARRIAGE_POSITION:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    *(float *)&ScriptParams[0] = static_cast<CPlane *>(pVehicle)->m_fLGearAngle;
+    // PC took any vehicle as a CPlane and read a heli's search light (or the
+    // bytes past any other's end) as its gear angle. A vehicle that isn't a
+    // plane gives 0 now, its wheels down (#6195)
+    *(float *)&ScriptParams[0] = 0.0f;
+    if (pVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
+      *(float *)&ScriptParams[0] = AsPlane(pVehicle)->m_fLGearAngle;
     StoreParameters(1);
     return 0;
   case COMMAND_CAMERA_SET_VECTOR_TRACK:
@@ -2423,8 +2441,11 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
   case COMMAND_HAS_TRAIN_DERAILED:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CTrain and read a bit of its own members as
+    // bDerailed. A vehicle that isn't a train fails the test now (#6195)
     LatestCmpFlagResult =
-        static_cast<CTrain *>(pVehicle)->m_nTrainFlags.bDerailed;
+        pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN &&
+        AsTrain(pVehicle)->m_nTrainFlags.bDerailed;
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
   case COMMAND_SET_CHAR_FORCE_DIE_IN_CAR:
