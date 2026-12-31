@@ -2154,6 +2154,53 @@ static RwBool RestartForRenderer(RwInt32 mode) {
   return TRUE;
 }
 
+// The menu's restart (restart1, psRelaunch): the new process waits for this
+// one as a restart for another renderer's does (RESTART_PROCESS), and takes the
+// saved choices without the dialog, as Skip's would (MENU_RESTART,
+// SkipDeviceWindow). The folder the game was started in is WinMain's, kept
+// first: CFileMgr::SetDir moves the working directory while the game runs
+#define MENU_RESTART "GTASA_MENU_RESTART"
+static char startFolder[MAX_PATH];
+
+RwBool psRelaunch() {
+  char path[MAX_PATH];
+  char value[32];
+  STARTUPINFOA startup;
+  PROCESS_INFORMATION process;
+
+  rwsprintf(value, "%lu", GetCurrentProcessId());
+  SetEnvironmentVariableA(RESTART_PROCESS, value);
+  SetEnvironmentVariableA(MENU_RESTART, "1");
+  if (!GetModuleFileNameA(NULL, path, sizeof(path)))
+    return FALSE;
+  memset(&startup, 0, sizeof(startup));
+  startup.cb = sizeof(startup);
+  if (!CreateProcessA(path, GetCommandLineA(), NULL, NULL, FALSE, 0, NULL,
+                      startFolder[0] ? startFolder : NULL, &startup,
+                      &process)) {
+    PortLogWarn("restart: %s couldn't be started again (error %lu)\n", path,
+                GetLastError());
+    return FALSE;
+  }
+  CloseHandle(process.hThread);
+  CloseHandle(process.hProcess);
+  return TRUE;
+}
+
+// In the new process: whether the menu's restart started it, read once (and
+// not passed on to a process it starts)
+static RwBool RestartedFromMenu() {
+  static int restarted = -1;
+  char value[8];
+
+  if (restarted < 0) {
+    restarted =
+        GetEnvironmentVariableA(MENU_RESTART, value, sizeof(value)) != 0;
+    SetEnvironmentVariableA(MENU_RESTART, NULL);
+  }
+  return restarted;
+}
+
 // In the new process, before isAlreadyRunning: the old one gone
 static void WaitForRestartedProcess() {
   char value[32];
@@ -2656,7 +2703,8 @@ static const char *DeviceWindowReason() {
 static RwBool SkipDeviceWindow() {
   const char *reason;
 
-  if (!CMenuManager::GetSkipDeviceWindow())
+  // and after the menu's restart (restart1), whose choices the menu made
+  if (!CMenuManager::GetSkipDeviceWindow() && !RestartedFromMenu())
     return FALSE;
   reason = DeviceWindowReason();
   if (reason) {
@@ -4738,8 +4786,13 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
 
   SystemParametersInfoA(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, 0, SPIF_SENDCHANGE);
 
-  // a restart for another renderer (#4688): the old process gone first
+  // the folder the game was started in, for the menu's restart (psRelaunch)
+  GetCurrentDirectoryA(sizeof(startFolder), startFolder);
+
+  // a restart for another renderer (#4688), or the menu's (restart1): the old
+  // process gone first
   WaitForRestartedProcess();
+  RestartedFromMenu();
 
   if (isAlreadyRunning()) {
     return FALSE;
@@ -5119,6 +5172,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
   SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, 1, 0, SPIF_SENDCHANGE);
   CMemoryMgr::Shutdown();
   SetErrorMode(0);
+
+  // the menu's restart question's Yes (restart1), once everything above has
+  // ended: the new process waits for this one to end
+  if (CMenuManager::ms_bRestartAfterQuit)
+    psRelaunch();
 
   return (int)message.wParam;
 }
