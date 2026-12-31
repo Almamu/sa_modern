@@ -201,3 +201,11 @@ const RwChar *psGetEnvironment(const RwChar *name);
 // Ours (#6143): a line for a debugger's output: Windows' OutputDebugString
 // (osw.cpp's), the ports' log (osw_linux.cpp's)
 void psDebugOutput(const RwChar *text);
+// Ours (restart1): the game started again, once it has ended (the platform's
+// main calls it last, when the menu's restart question was answered Yes:
+// CMenuManager::ms_bRestartAfterQuit): the same executable, command line and
+// starting folder, and the start takes the saved choices without the start-up
+// window. Windows starts a new process, which waits for this one to end
+// (osw.cpp's); Linux and macOS replace this one with it (osw_linux.cpp's).
+// FALSE if it couldn't be started
+RwBool psRelaunch();

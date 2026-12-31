@@ -5,11 +5,13 @@ Every setting the game keeps is in one text file, `sa.ini`, in the user folder (
 
 | platform | the user folder |
 |---|---|
-| Windows | `Documents\GTA San Andreas User Files` (or where README's "Windows: the user files" says) |
+| Windows | `Documents\GTA San Andreas User Files` (or where README's "Windows: the user files" says: the game's `data`, the shell's Documents or `%LOCALAPPDATA%`) |
 | Linux | `$GTASA_USER_DIR`, else `$XDG_DATA_HOME/gtasa-pc`, else `~/.local/share/gtasa-pc` |
 | macOS | `$GTASA_USER_DIR`, else `~/Library/Application Support/gtasa-pc` |
 
-The saves stay where they were, in the same folder, and F12's screenshots go in its `Screenshots` folder (#5829,
+On Windows, when the chosen user folder has no `sa.ini`, the first one found in the other folders the game looks in is
+copied there at start, else the first `gta_sa.set`, which the import below then reads (#6217); the originals stay where
+they are. The saves stay where they were, in the same folder, and F12's screenshots go in its `Screenshots` folder (#5829,
 README's "Screenshots: F12"; there's no setting for them).
 
 ## What it replaced
@@ -97,9 +99,19 @@ choice, 2026-12-30): PC drew an 8-bit frame, with colour bands in the sky and in
 
 **What needs a restart** (#6026). Every row of Display's pages is used at once, except two that the game reads only at
 the start: Screen's **Renderer** (RenderWare's driver is picked before the menu) and **Monitor** (the display is opened
-with the device). On leaving the Screen page with either of them different from the one in use, the menu says once "A
-restart is required for all the changes to take effect" (`FED_RST`): in PC's helper text's place, or above the PS2
-style's tabs. Skip Intro and Start-up Window are about the start itself, so they say nothing. The rows without a menu
+with the device). On leaving the Screen page with either of them different from the one in use, the menu asks "These
+changes take effect after a restart. Restart now?" (restart1; `FED_RSQ`, or in a game `FED_RSW`, which adds "All
+progress since the last save game will be lost."), No first, in Quit Game's form, in both menu styles (in the PS2
+style's Display tab, as Restore Defaults' question). **Yes** saves `sa.ini` and ends the game as Quit Game does (the
+game, the audio, the device and its window, gtasamf), then starts it again with the same executable, command line and
+starting folder, which takes the saved choices without the start-up window: on Windows a new process
+(`CreateProcess` of the exe with `GetCommandLine`), which waits for the old one to end before its single-instance
+check, as the start-up window's renderer restart does; on Linux and macOS the same process, `exec`'d again
+(`/proc/self/exe`, or the `.app`'s executable). **No** (or Back) goes on to Display, and the menu says "A restart is
+required for all the changes to take effect" (`FED_RST`): in PC's helper text's place, or above the PS2 style's tabs;
+the same choices don't ask again, only say that, until one changes. The question is asked from the pause menu too,
+where a game is lost as Quit Game loses it: gtasamf's Mods window says itself what of a mod applies at the next start
+(its data files), and doesn't ask. Skip Intro and Start-up Window are about the start itself, so they say nothing. The rows without a menu
 place below (the streaming's, the fog's, `LogFile`...) are read at the start too, unless their line says otherwise.
 
 | key | meaning | values | default | was |

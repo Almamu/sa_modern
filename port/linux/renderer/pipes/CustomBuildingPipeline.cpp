@@ -78,6 +78,10 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   // perf1 (#6005): $GTASA_PORT_INSTANCE_TEST's test of the instanced draws
   PortPipeInstanceTestArm();
   for (RwInt32 mesh = 0; mesh < numMeshes; mesh++) {
+    // perf (#5791): a mesh PS2 Visuals' faint alpha pass leaves out draws
+    // nothing (its environment map pass neither): not set up either
+    if (PortPipeFaintAlphaPassSkips(repEntry, mesh))
+      continue;
     RpMaterial *material = PortPipeGetMeshMaterial(repEntry, mesh);
     CustomEnvMapPipeMaterialData *pData = ENVMAPPIPEDATAPTR(material);
     const uint32 matPassMask = CBMATFX_GET_PASS_CFG(material);
@@ -104,8 +108,7 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
                   ? TRUE
                   : FALSE,
               &pass))
-        PortPipeDrawMeshShinePS2(repEntry, mesh, pass.texture, FALSE, pass.u,
-                                 pass.v, pass.w, pass.colour);
+        PortPipeDrawMeshShinePS2(repEntry, mesh, &pass, 1);
       continue;
     }
 

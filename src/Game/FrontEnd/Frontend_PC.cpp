@@ -966,6 +966,25 @@ bool CMenuManager::IsRestartNeeded() {
           GetMenuRenderer() != MenuGetRendererInUse());
 }
 
+// restart1 (the user's request, 2026-12-31): leaving Display > Screen with a
+// restart needed asks whether to restart now (SCR_RESTART_ASK, Frontend.cpp's
+// SwitchToNewScreen), once for each choice: after its No, the same Renderer and
+// Monitor only say the notice, as #6026's leaving did; another choice asks
+// again
+int32 CMenuManager::ms_nRestartDeclinedRenderer = -1;
+int32 CMenuManager::ms_nRestartDeclinedDisplay = -1;
+bool CMenuManager::ms_bRestartAfterQuit = false;
+
+bool CMenuManager::ShouldAskToRestart() {
+  return GetMenuRenderer() != ms_nRestartDeclinedRenderer ||
+         GetMenuDisplay() != ms_nRestartDeclinedDisplay;
+}
+
+void CMenuManager::DeclineRestart() {
+  ms_nRestartDeclinedRenderer = GetMenuRenderer();
+  ms_nRestartDeclinedDisplay = GetMenuDisplay();
+}
+
 // Display > Graphics' Graphics Preset row (#6026; the user's table,
 // 2026-12-29): every row of Graphics and View Distance at once, and nothing
 // else (not Screen's, not Visual Style's look). Medium is PC 1.0 at Visual FX
@@ -2097,6 +2116,15 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     pControlEdit = &m_KeyPressedCode;
     break;
   case MENUOPT_QUITGAME:
+    SwitchToNewScreen(SCR_QUITTING_TO_OS);
+    break;
+  case MENUOPT_RESTART_GAME:
+    // not PC's (restart1): the restart question's Yes. The game ends as Quit
+    // Game ends it (DrawQuitGameScreen saves sa.ini; the device, the audio and
+    // gtasamf are shut down by the platform's main), which then starts it again
+    // (psRelaunch)
+    PortLogInfo("menu: restarting for the Renderer or Monitor chosen\n");
+    ms_bRestartAfterQuit = true;
     SwitchToNewScreen(SCR_QUITTING_TO_OS);
     break;
   case MENUOPT_NOSELECTED:

@@ -34,6 +34,9 @@ struct RxOpenGLMeshInstanceData {
   RpMaterial *material;
   RwBool vertexAlpha;
   void DrawStored();
+  // perf1, not PC's: whether PS2 Visuals' faint alpha pass leaves this mesh
+  // out (skipOpaqueAlphaRender below), so DrawStored draws nothing
+  bool FaintAlphaPassSkips() const;
 };
 
 using RxOpenGLAllInOneInstanceCallBack = RwBool (*)(void *,

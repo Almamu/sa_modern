@@ -66,11 +66,24 @@ up to two, and the shake on the pad's motors (Controller Setup's Vibration row, 
 and mouse are PC's. Without `SDL2.dll` next to the
 exe the game reads PC's DirectInput pads as before.
 
-**Windows: the user files.** Saves, `sa.ini` (the settings, below), `stats.html`, the gallery and `User Tracks/` go in
-"Documents\GTA San Andreas User Files", as PC's. When that can't be made or written (no documents folder, a stale or too long one,
-Controlled folder access), they go in `%LOCALAPPDATA%\GTA San Andreas User Files`, then in the game's `data` folder if
-it can be written; PC used `data` at once, which a game in Program Files can't write without administrator rights. If
-none can be written, the game says so in a message box at start.
+**Windows: the user files.** Saves, `sa.ini` (the settings, below), `stats.html`, the gallery, the screenshots,
+`User Tracks/` and the renderers' shader and pipeline caches (`cache/`) go in the first of these folders that can be
+written (#6217):
+
+1. the registry's documents folder, "Documents\GTA San Andreas User Files", as PC's;
+2. the game's own `data` folder, as PC did when the registry had no documents folder, but only if the game can write
+   there itself: not in Program Files without administrator rights, and never through Windows' VirtualStore;
+3. the shell's documents folder (when the registry's is missing, stale or too long);
+4. `%LOCALAPPDATA%\GTA San Andreas User Files`.
+
+If none can be written, the game says so in a message box at start. The game reads all four: at start, the saves, the
+settings, the gallery photos, the screenshots, the user tracks and `replay.rep` it finds in the other three are
+**copied** into the chosen folder, and the originals are left where they are, so PC 1.0 and older builds still find
+theirs. Nothing is overwritten: the settings come over only when the chosen folder has no `sa.ini` (the first one
+found, else the first `gta_sa.set`), a save whose name is taken by another save gets the next free number, and a photo
+or track whose name is taken by another file is copied as `<name> (2)`. `imported.txt` in the chosen folder lists what
+was brought, so a later start doesn't bring it again, and the log (`gta_sa.log` with `[Game] LogFile=1`) says what came
+from where.
 
 **Saves: any number** (#5738, every platform). PC had eight, `GTASAsf1.b` to `GTASAsf8.b`. Those are still slots 1-8,
 in PC's format, and more saves are `GTASAsf9.b`, `GTASAsf10.b` and so on, with no limit. A new save takes the lowest

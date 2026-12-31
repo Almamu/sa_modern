@@ -6,6 +6,8 @@
 // (gl2toes2/ImplPCPipes.cpp).
 #include "custompipes.h"
 
+#include "Pipes/VehicleShinePS2.h"
+
 #include <stdlib.h>
 
 #include "../RWMBR/SDK/driver/mbr/baintogl.h"
@@ -173,6 +175,10 @@ RwBool PortPipeGetMeshVertexAlpha(RwResEntry *repEntry, RwInt32 mesh) {
   return GetMesh(repEntry, mesh)->vertexAlpha;
 }
 
+RwBool PortPipeFaintAlphaPassSkips(RwResEntry *repEntry, RwInt32 mesh) {
+  return GetMesh(repEntry, mesh)->FaintAlphaPassSkips() ? TRUE : FALSE;
+}
+
 RwBool PortPipeLightingEnabled() { return _rwOpenGLLightingEnabled; }
 
 // PC D3D9: PC's custom pipelines' mesh (D3D9RenderPreLit/D3D9RenderNotLit after
@@ -222,15 +228,27 @@ void PortPipeSetSpecular(const RwV3d *direction,
 
 void PortPipeResetSpecular() { emu_PCResetSpecular(); }
 
-void PortPipeDrawMeshShinePS2(RwResEntry *repEntry, RwInt32 mesh,
-                              RwTexture *texture, RwBool specular,
-                              const RwReal *u, const RwReal *v, const RwReal *w,
-                              RwReal colour) {
-  RwRaster *raster = texture ? RwTextureGetRaster(texture) : nullptr;
-  RQTexture *tex = raster ? RASTEREXTFROMRASTER(raster)->tex : nullptr;
-  RxOpenGLMeshInstanceData *instanceData = GetMesh(repEntry, mesh);
+namespace {
 
-  if (tex == nullptr || instanceData->material == nullptr)
+RQTexture *ShinePassTexture(RwTexture *texture) {
+  RwRaster *raster = texture ? RwTextureGetRaster(texture) : nullptr;
+  return raster ? RASTEREXTFROMRASTER(raster)->tex : nullptr;
+}
+
+} // namespace
+
+void PortPipeDrawMeshShinePS2(RwResEntry *repEntry, RwInt32 mesh,
+                              const VehicleShinePS2Pass *passes,
+                              RwInt32 numPasses) {
+  RxOpenGLMeshInstanceData *instanceData = GetMesh(repEntry, mesh);
+  if (instanceData->material == nullptr)
+    return;
+  // the passes drawn: a pass whose texture isn't there is left out
+  RwInt32 numDrawn = 0;
+  for (RwInt32 i = 0; i < numPasses; i++)
+    if (ShinePassTexture(passes[i].texture))
+      numDrawn++;
+  if (numDrawn == 0)
     return;
 
   void *vertexAlpha, *srcBlend, *destBlend, *zWrite, *fogColour, *baseRaster;
@@ -242,7 +260,11 @@ void PortPipeDrawMeshShinePS2(RwResEntry *repEntry, RwInt32 mesh,
   RwRenderStateGet(rwRENDERSTATETEXTURERASTER, &baseRaster);
 
   // unlit and untextured: the pass's shader takes only its own texture and
-  // colour (RQES2ShaderBuilder.cpp's PS2SHINE lines)
+  // colour (RQES2ShaderBuilder.cpp's PS2SHINE lines). perf (#5791): set once
+  // for all of the mesh's passes, which differ only in their texture and
+  // uniforms (a car's paint has two, the environment map and the specular
+  // map): each pass put every state back and the next set it again, the same
+  // draws with twice the state changes and shader selections
   const RwBool lit = _rwOpenGLLightingEnabled;
   if (lit) {
     emu_glDisable(GL_LIGHTING);
@@ -257,9 +279,16 @@ void PortPipeDrawMeshShinePS2(RwResEntry *repEntry, RwInt32 mesh,
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
   RwRenderStateSet(rwRENDERSTATEFOGCOLOR, nullptr);
 
-  emu_PS2SetShinePass(tex, specular ? GL_TRUE : GL_FALSE, u, v, w, colour);
-  instanceData->DrawStored();
-  emu_PS2ResetShinePass();
+  for (RwInt32 i = 0; i < numPasses; i++) {
+    const VehicleShinePS2Pass &pass = passes[i];
+    RQTexture *tex = ShinePassTexture(pass.texture);
+    if (tex == nullptr)
+      continue;
+    emu_PS2SetShinePass(tex, pass.specular ? GL_TRUE : GL_FALSE, pass.u, pass.v,
+                        pass.w, pass.colour);
+    instanceData->DrawStored();
+    emu_PS2ResetShinePass();
+  }
 
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, vertexAlpha);
   RwRenderStateSet(rwRENDERSTATESRCBLEND, srcBlend);

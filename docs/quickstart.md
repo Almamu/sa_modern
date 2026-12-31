@@ -86,7 +86,7 @@ The release notes list each fix. `data/script/README.txt` and `data/README-data-
 
   | Platform | User folder |
   |---|---|
-  | Windows | `Documents\GTA San Andreas User Files`. If that can't be written, `%LOCALAPPDATA%\GTA San Andreas User Files`, then the game's `data` folder |
+  | Windows | `Documents\GTA San Andreas User Files` (the registry's). If that can't be written, the game's `data` folder when the game can write it itself, then the shell's Documents, then `%LOCALAPPDATA%\GTA San Andreas User Files`. Saves and settings found in the others are copied in at start ([README](../README.md#windows-the-user-files)) |
   | Linux | `~/.local/share/gtasa-pc` (`$XDG_DATA_HOME/gtasa-pc`; `GTASA_USER_DIR` picks another) |
   | macOS | `~/Library/Application Support/gtasa-pc` (`GTASA_USER_DIR` picks another) |
 

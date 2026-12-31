@@ -44,6 +44,7 @@
 #include "../skeleton/skeleton.h"
 #include "GameState.h"
 #include "PadDevices.h"
+#include "UserFolder.h"
 #include "osw.h"
 #include "win.h"
 // libGTASA's line table for osw.cpp names Ped.h
@@ -407,82 +408,16 @@ void CreateDirectoryIfMissing(
 
 // The user folder ("GTA San Andreas User Files": the saves, sa.ini (gta_sa.set
 // before #5664), stats.html, replay.rep, Gallery, User Tracks). (fix) PC took
-// the documents folder from the registry's Explorer "Shell Folders" key
-// ("Personal") and made the user folder in it. With no such value (or, since
-// #5507, one too long for the user folder's paths) it gave "data", the game's
-// own data folder by a name relative to the current folder, and it gave the
-// documents' user folder even when it couldn't be made. The game is usually in
-// Program Files, which a player who isn't an administrator can't write: the x64
-// exe never (Windows' UAC virtualisation is for 32-bit processes only), and no
-// exe with a manifest asking for an execution level (link's and Visual Studio's
-// asInvoker) either. Every save, the settings, stats.html, the replay and the
-// gallery's photos then failed, and since #5518 the writers skip silently when
-// CFileMgr::SetDirMyDocuments fails (#4427, wdatA). A documents folder that
-// couldn't be written (Controlled Folder Access, a redirected folder that is
-// offline, its permissions) did the same. Here the first of these where the
-// user folder can be made and a file written in it is taken, once:
-// 1. PC's: the registry's "Personal";
-// 2. the shell's documents folder (SHGetFolderPathA), when the registry has no
-// "Personal" or another one;
-// 3. the local application data folder: %LOCALAPPDATA%\GTA San Andreas User
-// Files;
-// 4. PC's "data", in the game's folder, which an install outside Program Files
-// can write. Where PC's documents folder works it is the one taken, as PC's.
-// When none can be written, the player is told once, and the documents' user
-// folder is given (or "data" with no documents folder at all), where the writes
-// then fail. The folders under it are made on every call, as PC made them
-static const char gUserFilesName[] =
-    "\\GTA San Andreas User Files"; // the fix's own: PC's literal, once
-
-// the fix's own: whether pFolder's user folder fits with its "User Tracks" (the
-// longest of PC's folder names) in a MAX_PATH path, as #5507's check; then its
-// name in pUserFiles (MAX_PATH long). pName is appended to pFolder
-static bool UserFolderName(char *pUserFiles, const char *pFolder,
-                           const char *pName) {
-  if (!pFolder[0] ||
-      strlen(pFolder) + strlen(pName) + sizeof("\\User Tracks") > MAX_PATH)
-    return false;
-
-  strcpy(pUserFiles, pFolder);
-  strcat(pUserFiles, pName);
-  return true;
-}
-
-// the fix's own: makes pUserFiles and its Gallery and User Tracks if missing,
-// as PC did on every call (pGallery and pUserTracks get their names)
-static void MakeUserFolders(const char *pUserFiles, char *pGallery,
-                            char *pUserTracks) {
-  CreateDirectoryIfMissing(pUserFiles);
-
-  strcpy(pGallery, pUserFiles);
-  strcat(pGallery, "\\Gallery");
-  CreateDirectoryIfMissing(pGallery);
-
-  strcpy(pUserTracks, pUserFiles);
-  strcat(pUserTracks, "\\User Tracks");
-  CreateDirectoryIfMissing(pUserTracks);
-}
-
-// the fix's own: whether a file can be made in pFolder (made and deleted at
-// once; nothing is left)
-static bool CanWriteInFolder(const char *pFolder) {
-  char path[MAX_PATH];
-
-  if (snprintf(path, sizeof(path), "%s\\gta_sa.wtest", pFolder) >=
-      (int)sizeof(path))
-    return false;
-
-  HANDLE file =
-      CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
-                  FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL);
-
-  if (file == INVALID_HANDLE_VALUE)
-    return false;
-
-  CloseHandle(file);
-  return true;
-}
-
+// the registry's documents folder, or "data" relative to the current folder,
+// and gave it even when it couldn't be made or written (#4427, wdatA). Now
+// CUserFolder (UserFolder.cpp) chooses it once, at the first call: the first of
+// the registry's documents folder, the game's data folder (not redirected into
+// the VirtualStore), the shell's documents folder and %LOCALAPPDATA% where it
+// can be made and written (#6217), and copies the user files of the others into
+// it. When none can be written, the player is told once, and the documents'
+// user folder is given (or "data" with no documents folder at all), where the
+// writes then fail. The folders under it are made on every call, as PC made
+// them
 char *InitUserDirectories() {
   // the original has these after the file's .bss, each 8-aligned, as a
   // function's statics are (fix) MAX_PATH long, PC's 256: the folders are
@@ -497,76 +432,30 @@ char *InitUserDirectories() {
                                  // can be written, 2 none can
 
   if (gUserFolderState == 0) {
-    // the candidates, in order; [0] is the documents', the one given when none
-    // can be written
-    char candidates[4][MAX_PATH];
-    char folder[MAX_PATH];
-    int32 numCandidates = 0;
-    HKEY key = NULL;
-    DWORD size;
-    DWORD type;
+    std::vector<CUserFolder::Candidate> candidates =
+        CUserFolder::GetCandidates();
+    int32 chosen = CUserFolder::Choose(candidates);
 
-    // 1. PC's: the registry's documents folder. The value is ended here, as the
-    // registry keeps a REG_SZ without its 0 if it was written so (#5507)
-    if (RegOpenKeyExA(HKEY_CURRENT_USER,
-                      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\"
-                      "Shell Folders",
-                      0, KEY_READ, &key) == ERROR_SUCCESS) {
-      size = sizeof(folder) - 1;
-
-      if (RegQueryValueExA(key, "Personal", NULL, &type, (LPBYTE)folder,
-                           &size) == ERROR_SUCCESS) {
-        folder[size] = '\0';
-
-        if (UserFolderName(candidates[numCandidates], folder, gUserFilesName))
-          numCandidates++;
-      }
-
-      RegCloseKey(key);
-    }
-
-    // 2. the shell's documents folder, when the registry had none, one too
-    // long, or another (a stale value)
-    if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL,
-                                   SHGFP_TYPE_CURRENT, folder)) &&
-        UserFolderName(candidates[numCandidates], folder, gUserFilesName) &&
-        (numCandidates == 0 ||
-         lstrcmpiA(candidates[0], candidates[numCandidates]) != 0))
-      numCandidates++;
-
-    // 3. the local application data folder
-    if (SUCCEEDED(SHGetFolderPathA(NULL,
-                                   CSIDL_LOCAL_APPDATA | CSIDL_FLAG_CREATE,
-                                   NULL, SHGFP_TYPE_CURRENT, folder)) &&
-        UserFolderName(candidates[numCandidates], folder, gUserFilesName))
-      numCandidates++;
-
-    // 4. PC's "data", by its full name in the game's folder
-    // (CFileMgr::Initialise's, the current folder at start)
-    if (UserFolderName(candidates[numCandidates], CFileMgr::GetRootDirectory(),
-                       "data"))
-      numCandidates++;
-
-    for (int32 i = 0; i < numCandidates && gUserFolderState == 0; i++) {
-      CreateDirectoryIfMissing(candidates[i]);
-
-      if (CanWriteInFolder(candidates[i])) {
-        strcpy(gUserFilesDir, candidates[i]);
-        gUserFolderState = 1;
-      }
-    }
-
-    if (gUserFolderState == 0) {
+    if (chosen >= 0) {
+      strcpy(gUserFilesDir, candidates[chosen].m_Path.c_str());
+      gUserFolderState = 1;
+      PortLogInfo("user folder: %s\n", gUserFilesDir);
+      CUserFolder::BringOver(candidates, chosen);
+    } else {
       char message[MAX_PATH * 4 + 512];
       int32 length = snprintf(message, sizeof(message),
                               "GTA: San Andreas can't write its user files "
                               "(saves, settings, gallery photos) in "
                               "any of these folders:\n\n");
+      const char *pGiven = "data";
 
-      for (int32 i = 0; i < numCandidates && length < (int32)sizeof(message);
-           i++)
-        length += snprintf(message + length, sizeof(message) - length, "%s\n",
-                           candidates[i]);
+      for (size_t i = 0; i < candidates.size(); i++) {
+        if (length < (int32)sizeof(message))
+          length += snprintf(message + length, sizeof(message) - length, "%s\n",
+                             candidates[i].m_Path.c_str());
+        if (candidates[i].m_bDocuments && strcmp(pGiven, "data") == 0)
+          pGiven = candidates[i].m_Path.c_str();
+      }
       if (length < (int32)sizeof(message))
         snprintf(message + length, sizeof(message) - length,
                  "\nThe game will run, but nothing will be saved. Check that "
@@ -574,15 +463,25 @@ char *InitUserDirectories() {
                  "(its permissions, or Windows Security's Controlled folder "
                  "access).");
 
-      strcpy(gUserFilesDir, numCandidates ? candidates[0] : "data");
+      strcpy(gUserFilesDir, pGiven);
       gUserFolderState = 2;
+      PortLogWarn("user folder: none can be written; %s is given\n",
+                  gUserFilesDir);
       psWarningMessage(message);
     }
   }
 
   // PC made the three folders on every call (the saves call this before each
-  // save), and none in "data"
-  MakeUserFolders(gUserFilesDir, gGalleryDir, gUserTracksDir);
+  // save)
+  CreateDirectoryIfMissing(gUserFilesDir);
+
+  strcpy(gGalleryDir, gUserFilesDir);
+  strcat(gGalleryDir, "\\Gallery");
+  CreateDirectoryIfMissing(gGalleryDir);
+
+  strcpy(gUserTracksDir, gUserFilesDir);
+  strcat(gUserTracksDir, "\\User Tracks");
+  CreateDirectoryIfMissing(gUserTracksDir);
 
   return gUserFilesDir;
 }
@@ -2255,6 +2154,53 @@ static RwBool RestartForRenderer(RwInt32 mode) {
   return TRUE;
 }
 
+// The menu's restart (restart1, psRelaunch): the new process waits for this
+// one as a restart for another renderer's does (RESTART_PROCESS), and takes the
+// saved choices without the dialog, as Skip's would (MENU_RESTART,
+// SkipDeviceWindow). The folder the game was started in is WinMain's, kept
+// first: CFileMgr::SetDir moves the working directory while the game runs
+#define MENU_RESTART "GTASA_MENU_RESTART"
+static char startFolder[MAX_PATH];
+
+RwBool psRelaunch() {
+  char path[MAX_PATH];
+  char value[32];
+  STARTUPINFOA startup;
+  PROCESS_INFORMATION process;
+
+  rwsprintf(value, "%lu", GetCurrentProcessId());
+  SetEnvironmentVariableA(RESTART_PROCESS, value);
+  SetEnvironmentVariableA(MENU_RESTART, "1");
+  if (!GetModuleFileNameA(NULL, path, sizeof(path)))
+    return FALSE;
+  memset(&startup, 0, sizeof(startup));
+  startup.cb = sizeof(startup);
+  if (!CreateProcessA(path, GetCommandLineA(), NULL, NULL, FALSE, 0, NULL,
+                      startFolder[0] ? startFolder : NULL, &startup,
+                      &process)) {
+    PortLogWarn("restart: %s couldn't be started again (error %lu)\n", path,
+                GetLastError());
+    return FALSE;
+  }
+  CloseHandle(process.hThread);
+  CloseHandle(process.hProcess);
+  return TRUE;
+}
+
+// In the new process: whether the menu's restart started it, read once (and
+// not passed on to a process it starts)
+static RwBool RestartedFromMenu() {
+  static int restarted = -1;
+  char value[8];
+
+  if (restarted < 0) {
+    restarted =
+        GetEnvironmentVariableA(MENU_RESTART, value, sizeof(value)) != 0;
+    SetEnvironmentVariableA(MENU_RESTART, NULL);
+  }
+  return restarted;
+}
+
 // In the new process, before isAlreadyRunning: the old one gone
 static void WaitForRestartedProcess() {
   char value[32];
@@ -2757,7 +2703,8 @@ static const char *DeviceWindowReason() {
 static RwBool SkipDeviceWindow() {
   const char *reason;
 
-  if (!CMenuManager::GetSkipDeviceWindow())
+  // and after the menu's restart (restart1), whose choices the menu made
+  if (!CMenuManager::GetSkipDeviceWindow() && !RestartedFromMenu())
     return FALSE;
   reason = DeviceWindowReason();
   if (reason) {
@@ -4844,8 +4791,13 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
 
   SystemParametersInfoA(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, 0, SPIF_SENDCHANGE);
 
-  // a restart for another renderer (#4688): the old process gone first
+  // the folder the game was started in, for the menu's restart (psRelaunch)
+  GetCurrentDirectoryA(sizeof(startFolder), startFolder);
+
+  // a restart for another renderer (#4688), or the menu's (restart1): the old
+  // process gone first
   WaitForRestartedProcess();
+  RestartedFromMenu();
 
   if (isAlreadyRunning()) {
     return FALSE;
@@ -5225,6 +5177,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
   SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, 1, 0, SPIF_SENDCHANGE);
   CMemoryMgr::Shutdown();
   SetErrorMode(0);
+
+  // the menu's restart question's Yes (restart1), once everything above has
+  // ended: the new process waits for this one to end
+  if (CMenuManager::ms_bRestartAfterQuit)
+    psRelaunch();
 
   return (int)message.wParam;
 }

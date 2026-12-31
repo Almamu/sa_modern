@@ -3,6 +3,8 @@
 #include <rpworld.h>
 #include <rwcore.h>
 
+struct CustomEnvMapPipeAtomicData; // MBR/CustomCarEnvMapPipeline.h
+
 // PS2 Visuals (#5791, GetPS2Visuals): the PlayStation 2's (PAL v1.03's) car
 // shine, for PC's car pipeline (CCustomCarEnvMapPipeline::CustomPipeRenderCB:
 // D3D9's in src/Game/Pipes/MBR, the ports' in port/linux/renderer/pipes). On
