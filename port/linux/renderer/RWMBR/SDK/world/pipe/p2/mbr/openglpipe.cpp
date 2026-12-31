@@ -138,6 +138,22 @@ RwResEntry *_rxOpenGLInstance(void *object, void *owner,
   return resEntry;
 }
 
+// perf1: in PS2 Visuals' second alpha pass, a mesh whose material colour's
+// alpha is 255 and whose texture has no texel under 128 (RQTexture's record of
+// its uploads; the atomic's prelit alphas are all 255, or the game doesn't ask)
+// draws nothing: with the depth test strictly less, the first pass's depth
+// keeps every fragment of it out
+bool RxOpenGLMeshInstanceData::FaintAlphaPassSkips() const {
+  if (!skipOpaqueAlphaRender || !_rwOpenGLDepthFuncLess || !material ||
+      RpMaterialGetColor(material)->alpha != 255)
+    return false;
+  RwTexture *texture = RpMaterialGetTexture(material);
+  RwRaster *raster = texture ? RwTextureGetRaster(texture) : nullptr;
+  return texture == nullptr ||
+         (raster && RASTEREXTFROMRASTER(raster)->tex &&
+          RASTEREXTFROMRASTER(raster)->tex->AlphaOpaque());
+}
+
 void RxOpenGLMeshInstanceData::DrawStored() {
   if (skipBlendRender && emu_InternalGetBlend())
     return;
@@ -145,19 +161,8 @@ void RxOpenGLMeshInstanceData::DrawStored() {
   if (skipNonblendRender && !emu_InternalGetBlend())
     return;
 
-  // perf1: in PS2 Visuals' second alpha pass, a mesh whose material colour's
-  // alpha is 255 and whose texture has no texel under 128 (RQTexture's record
-  // of its uploads; the atomic's prelit alphas are all 255, or the game
-  // doesn't ask) draws nothing: with the depth test strictly less, the first
-  // pass's depth keeps every fragment of it out
-  if (skipOpaqueAlphaRender && _rwOpenGLDepthFuncLess && material &&
-      RpMaterialGetColor(material)->alpha == 255) {
-    RwTexture *texture = RpMaterialGetTexture(material);
-    RwRaster *raster = texture ? RwTextureGetRaster(texture) : nullptr;
-    if (texture == nullptr || (raster && RASTEREXTFROMRASTER(raster)->tex &&
-                               RASTEREXTFROMRASTER(raster)->tex->AlphaOpaque()))
-      return;
-  }
+  if (FaintAlphaPassSkips())
+    return;
 
   if (vertexBufferRef) {
     if (indexBufferRef)
@@ -317,8 +322,10 @@ void _rxOpenGLDefaultAllInOneRenderCB(RwResEntry *repEntry, void *object,
   numMeshes = resEntryHeader->numMeshes;
   while (numMeshes--) {
     // PC: D3D9pipe.c's mesh (above); Android's body took the material's alpha
-    // only
-    _rxOpenGLRenderMeshPC(instanceData, flags, TRUE);
+    // only. perf (#5791): a mesh PS2 Visuals' faint alpha pass leaves out
+    // isn't set up either
+    if (!instanceData->FaintAlphaPassSkips())
+      _rxOpenGLRenderMeshPC(instanceData, flags, TRUE);
 
     instanceData++;
   }

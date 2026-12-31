@@ -11,6 +11,8 @@
 #include <rpworld.h>
 #include <rwcore.h>
 
+struct VehicleShinePS2Pass; // src/Game/Pipes/VehicleShinePS2.h
+
 using PortPipeRenderCallBack = void (*)(RwResEntry *repEntry, void *object,
                                         RwUInt8 type, RwUInt32 flags);
 
@@ -26,6 +28,10 @@ RxPipeline *PortPipeCreateAtomicPipe(RwUInt32 pluginId,
 RwInt32 PortPipeGetNumMeshes(RwResEntry *repEntry);
 RpMaterial *PortPipeGetMeshMaterial(RwResEntry *repEntry, RwInt32 mesh);
 RwBool PortPipeGetMeshVertexAlpha(RwResEntry *repEntry, RwInt32 mesh);
+// perf (#5791), not PC's: whether PS2 Visuals' faint alpha pass (Renderer.cpp's
+// RenderAtomicTwoAlphaPasses) leaves the mesh out, so it draws nothing and
+// needn't be set up (RxOpenGLMeshInstanceData::FaintAlphaPassSkips)
+RwBool PortPipeFaintAlphaPassSkips(RwResEntry *repEntry, RwInt32 mesh);
 
 // is lighting on for this atomic (D3DRS_LIGHTING), set by the node's lighting
 // callback
@@ -61,15 +67,15 @@ void PortPipeSetSpecular(const RwV3d *direction,
                          RwReal lightAmbient, RwReal lightDiffuse);
 void PortPipeResetSpecular();
 
-// PS2 Visuals (#5791): one of the PS2's car effect passes after the mesh
-// (src/Game/Pipes/VehicleShinePS2.h's VehicleShinePS2Pass: its texture, kind,
-// rows and colour), unlit and untextured but for the pass's texture, added to
-// the frame (blend ONE, ONE), fogged to black and not writing depth; the
-// render states and the lighting are put back after it
+// PS2 Visuals (#5791): the PS2's car effect passes after the mesh, in turn
+// (src/Game/Pipes/VehicleShinePS2.h's VehicleShinePS2Pass: each one's texture,
+// kind, rows and colour; a pass whose texture isn't there is left out), unlit
+// and untextured but for the pass's texture, added to the frame (blend ONE,
+// ONE), fogged to black and not writing depth; the render states and the
+// lighting are put back after the last
 void PortPipeDrawMeshShinePS2(RwResEntry *repEntry, RwInt32 mesh,
-                              RwTexture *texture, RwBool specular,
-                              const RwReal *u, const RwReal *v, const RwReal *w,
-                              RwReal colour);
+                              const VehicleShinePS2Pass *passes,
+                              RwInt32 numPasses);
 
 // PS2 Visuals (#5791): one mesh with the PS2's building colour
 // (src/Game/Pipes/BuildingLightingPS2.h's BuildingPS2Mesh: the ambient term,
