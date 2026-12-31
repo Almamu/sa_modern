@@ -247,7 +247,7 @@ here.
 - **One record, PS2X's.** The limits add kinds from 8 (`SaveExtension::Kind`): `PICKUP_EXTRA`, a pickup past PC's
   620 (`CPickupSerialize`), and `PICKUP_COLLECTED`, a collected pickup's id past them, then the blips', the car
   generators' and the entry exits' from 10, the garages', stunt jumps' and zones' from 15, and a mod's models and
-  the ids past PC's from 20 (below, "Mod models and the ids past PC's"). Builds since
+  the ids past PC's from 20, the POOLS' and SCRIPTS' mod models from 25 (below, "Mod models and the ids past PC's"). Builds since
   #5949 with the PS2 asset set decode the whole record but ask only for their own kinds, so a PS2 save made now still
   gives them their entries. A second record would have needed a second trailer at the padding's end, where those
   builds look for `PS2X`.
@@ -347,7 +347,11 @@ for everything PC has. What's past them is numbered after the stock ranges:
 - **Models** at the ids their `.ide` lines give, past the stock ranges: 26316 to 32767 (`MODEL_ID_EXTRA_START` to
   `NUM_MODEL_INFOS`, ModelInfo.h), the last an int16 holds, as `CEntity`'s model and every saved model id are int16s. The
   ids between (20000-26315) are the other kinds' and never a model's (`CModelInfo::IsModelIndexValid`); an `.ide` line
-  there is left out, as one past the table was. Vehicles take ids there too (PC's 400-611 bound, #6102's, is gone).
+  there is left out, as one past the table was. Vehicles take ids there too (PC's 400-611 bound, #6102's, is gone),
+  and so do peds: #6064's bound below 800 is gone, as `CDarkel`'s kills by model (`RegisteredKills`, not saved) count
+  every model id now. A mod's ped line that names a ped type, an animation group or voices the game hasn't takes a
+  stock look-alike's (`CFileLoader::FindPedLookAlike`: PC's ped with the most of the line's others the same); PC's own
+  peds keep PC's values.
 - **Texture dictionaries, collision files, IPLs and animation files** past PC's 5000, 255, 256 and 180 (their stores
   hold 20000, 2048, 2048 and 512 now) take ranges of their own from 32768 (`RESOURCE_ID_EXTRA`), each as long as its
   store grew. `CStreaming::GetResourceId`, `GetResourceType` and `GetResourceSlot` go between a kind's slot and its id.
@@ -370,13 +374,28 @@ for everything PC has. What's past them is numbered after the stock ranges:
   (`limo12.DFF`); a load finds it by name (`CStreaming::FindExtraResource`) and passes over a name it hasn't.
 - `IPL_NAMED` (23): a loaded and ignored IPL slot past PC's 256, by its name.
 - `MODEL_NAME` (20): the name of a block's slot's model that PC's form can't hold (`CSaveModContent::IsModModel`: a
-  model past the stock ranges, or a vehicle outside PC's 400-611). The car generators (CARGENERATORS, by generator),
-  the safehouses' stored cars (GARAGES, by their place in `aCarsInSafeHouse`) and the pickups (PICKUPS, by pickup) use
-  it. **PC's form holds a stock look-alike** for a car (`CVehicleModelInfo::GetStockLookAlike`: PC's vehicle of the
+  model past the stock ranges, a vehicle outside PC's 400-611, or a model at an id PC 1.0 has none at, by
+  data\pc-map.txt, such as a mod's ped or object in a free id; with the PS2 asset set its own translation names
+  models instead). The car generators (CARGENERATORS, by generator), the safehouses' stored cars (GARAGES, by their
+  place in `aCarsInSafeHouse`), the pickups (PICKUPS, by pickup), the mission objects (POOLS, by pool slot +
+  `SAVE_MOD_SLOT_OBJECT`) and the scripts' data (SCRIPTS: a ped's or an object's brain by its index, a building swap's
+  new and old models at `SAVE_MOD_SLOT_SWAP` + 2 * index and + 1, an attached animation group's ped at
+  `SAVE_MOD_SLOT_ANIM_GROUP` + index, a vehicle model the scripts block at `SAVE_MOD_SLOT_BLOCKED` + index) use it. **PC's form holds a stock look-alike** for a car (`CVehicleModelInfo::GetStockLookAlike`: PC's vehicle of the
   same type, car, bike, boat, plane or heli, of the same list, normal, poorfamily..., whose handling's mass and top
   speed are nearest), so PC 1.0 and older builds load the slot as a car they have. A pickup has no look-alike: it's
   none in PC's form and whole in the record (`PICKUP_MODEL`, 21, its `CPickupSerialize`). A load gives the slot its
   named model back when that's loaded, at whatever id it has now.
+- **The POOLS and SCRIPTS blocks** (#6065), where PC's form is safest without the model:
+  - a mission object of a mod's model is none in PC's form and whole in the record (`OBJECT_MODEL`, 25: its pool
+    handle and `CObjectSaveStructure`);
+  - a ped's or an object's brain (`PED_STREAMED`, `OBJECT_STREAMED`) has -1 as its model in PC's form, which matches
+    no entity, so the slot stays taken as it is in the game;
+  - a building swap to or from a mod's model is none in PC's form, which leaves the building as the map has it, and
+    whole in the record (`SWAP_MODEL`, 26: type, index, new, old). PC 1.0 would give the building a model it hasn't
+    (main's save crashed it at 0x534131);
+  - an animation group attached to a mod's ped is none in PC's form and whole in the record (`ANIMGROUP_MODEL`, 27);
+  - a vehicle model the scripts block is -1 in PC's form (blocking its look-alike would block a stock car).
+  The player's ped (POOLS) is always PC's model 0, and PC saves no vehicles in POOLS.
 
 **Colours** (#6065, car packs: docs/car-packs.md). carcols.dat can give 256 colours, PC's 128. A car generator's or a
 stored car's colour past them is written in PC's form as the nearest of PC's 128, and the real ones go in the record
@@ -389,7 +408,11 @@ the replacement is in the missing list ("colour 141 replaced", with its block an
 taken out), the item is kept but hidden: the generator makes nothing, the stored car isn't restored, the pickup isn't
 shown or collected, not even as the look-alike. Each later save writes its name again, so putting the mod back brings
 it back. It's dropped only once its slot holds something else: another generator in its slot, a car stored in its
-garage place once the others are taken, a new pickup in its slot. After a load that hid anything, the list of what it hid (each name, block and
+garage place once the others are taken, a new pickup in its slot. The POOLS and SCRIPTS blocks' items work the same:
+a hidden mission object isn't made, a hidden brain keeps -1 (and its slot), a hidden swap isn't applied and a hidden
+group isn't attached, and what has no place in the game while it's hidden (the object, the swap, the group) is kept
+by `CSaveModContent::HideData` for the next save. They're dropped once the object's pool slot, the swap's or the
+group's slot, or the blocked vehicle's slot holds something else. After a load that hid anything, the list of what it hid (each name, block and
 slot) goes to gtasamf's Mods window (F10), its "Missing from this save" tab (`CSaveModContent::ReportMissing`:
 `gtasamf_embed_missing_begin` at the load's start and `gtasamf_embed_missing_report(kind, name, where)` for each item,
 gtasamf 0.7, which logs each as `SAVE_MISSING` with the pack that last had the name), and one short help message points

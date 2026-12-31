@@ -21,6 +21,7 @@
 bool CSaveTranslation::ms_bTablesLoaded = false;
 bool CSaveTranslation::ms_bTestTables = false; // UseTestTables
 bool CSaveTranslation::ms_bPcMapLoaded = false;
+bool CSaveTranslation::ms_bPcMapTried = false;
 SaveTranslationTables CSaveTranslation::ms_Tables;
 SaveExtension CSaveTranslation::ms_Record; // what this save keeps (BeginSave)
 SaveExtension
@@ -73,13 +74,26 @@ void CSaveTranslation::ReadRunModels(const char *pDatFile) {
   }
 }
 
+// PC's side of the tables, data\pc-map.txt, read once
+void CSaveTranslation::LoadPcMap() {
+  if (ms_bPcMapTried)
+    return;
+  ms_bPcMapTried = true;
+  size_t size;
+  const char *pText = CPS2Assets::PcMap(&size);
+  ms_bPcMapLoaded = ms_Tables.LoadPcMap(pText, size, nullptr);
+}
+
+bool CSaveTranslation::IsPcModel(int32 index) {
+  LoadPcMap();
+  return !ms_bPcMapLoaded || !ms_Tables.pcModels.Name(index).empty();
+}
+
 void CSaveTranslation::LoadTables() {
   if (ms_bTablesLoaded)
     return;
   ms_bTablesLoaded = true;
-  size_t size;
-  const char *pText = CPS2Assets::PcMap(&size);
-  ms_bPcMapLoaded = ms_Tables.LoadPcMap(pText, size, nullptr);
+  LoadPcMap();
   if (!ms_bPcMapLoaded)
     PortLogError(
         "saves: no data\\pc-map.txt in the game's folder: what a save "
@@ -144,7 +158,7 @@ bool CSaveTranslation::UseTestTables(const char *pPcText, size_t pcSize,
     return false;
   ms_Tables.runModels = run.pcModels;
   ms_Tables.runIpls = run.pcIpls;
-  ms_bTablesLoaded = ms_bPcMapLoaded = ms_bTestTables = true;
+  ms_bTablesLoaded = ms_bPcMapLoaded = ms_bPcMapTried = ms_bTestTables = true;
   return true;
 }
 

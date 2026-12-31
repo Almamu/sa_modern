@@ -55,6 +55,9 @@ eWeaponType CDarkel::InterruptedWeaponType;
 int32 CDarkel::AmmoInterruptedWeapon;
 GxtChar *CDarkel::pStartMessage;
 int16 CDarkel::RegisteredKills[DARKEL_NUM_MODELS][DARKEL_NUM_PLAYERS];
+int32 CDarkel::ms_anKillsOfPedsPastPc[DARKEL_NUM_PLAYERS];
+static_assert(DARKEL_NUM_MODELS == NUM_MODEL_INFOS,
+              "the kills are counted for every model id (#6065)");
 bool CDarkel::bStandardSoundAndMessages;
 bool CDarkel::bNeedHeadShot;
 bool CDarkel::bProperKillFrenzy;
@@ -327,11 +330,13 @@ void CDarkel::StartFrenzy(eWeaponType ArgWeaponType, Int32 ArgTimeLimit,
 }
 
 void CDarkel::ResetModelsKilledByPlayer(Int32 PlayerIndex) {
-  Int16 MI;
+  // #6065: an int32, as the table's 32768 models pass an Int16's (PC's)
+  int32 MI;
 
   for (MI = 0; MI < DARKEL_NUM_MODELS; MI++) {
     RegisteredKills[MI][PlayerIndex] = 0;
   }
+  ms_anKillsOfPedsPastPc[PlayerIndex] = 0;
 }
 
 int16 CDarkel::QueryModelsKilledByPlayer(Int32 ModelIndex, Int32 PlayerIndex) {
@@ -361,7 +366,8 @@ int32 CDarkel::FindTotalPedsKilledByPlayer(Int32 PlayerIndex) {
     Result += RegisteredKills[MI][PlayerIndex];
   }
 
-  return Result;
+  // #6065: and a mod's peds past those ids
+  return Result + ms_anKillsOfPedsPastPc[PlayerIndex];
 }
 
 uint8 CDarkel::CalcFade(UInt32 Time, UInt32 Start, UInt32 End) {
@@ -719,9 +725,10 @@ void CDarkel::RegisterKillByPlayer(const CPed *pKilledPed,
     }
   }
 
-  // #6065: a model past the table (a mod's) isn't counted
-  if (pKilledPed->GetModelIndex() < DARKEL_NUM_MODELS)
-    RegisteredKills[pKilledPed->GetModelIndex()][PlayerNo]++;
+  RegisteredKills[pKilledPed->GetModelIndex()][PlayerNo]++;
+  // #6065: a mod's ped past PC's ped ids, for FindTotalPedsKilledByPlayer
+  if (pKilledPed->GetModelIndex() >= DARKEL_FIRST_VEHICLE_MODEL)
+    ms_anKillsOfPedsPastPc[PlayerNo]++;
 
   CStats::IncrementStat(PEOPLE_KILLED_BY_PLAYER, 1.0f);
 
@@ -750,10 +757,9 @@ void CDarkel::RegisterCarBlownUpByPlayer(CVehicle *pDestroyedAuto,
         AUDIO_EVENT_FRONTEND_PART_MISSION_COMPLETE, 0.0f, 1.0f);
   }
 
-  // #6065: a vehicle past the table (a mod's, past the stock ranges) isn't
-  // counted: PC's wrote past it
-  if (pDestroyedAuto->GetModelIndex() < DARKEL_NUM_MODELS)
-    RegisteredKills[pDestroyedAuto->GetModelIndex()][Player]++;
+  // #6065: the table has every model id; PC's 800 were written past for a
+  // vehicle past them
+  RegisteredKills[pDestroyedAuto->GetModelIndex()][Player]++;
 
   switch (pDestroyedAuto->GetVehicleAppearance()) {
   case APR_BOAT:

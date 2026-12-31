@@ -154,6 +154,15 @@ public:
     COLOURS = 24,         // any block: a slot's car colours (bytes) when one
                           // is past PC's 128, which PC's form holds as the
                           // nearest of PC's
+    OBJECT_MODEL = 25,    // POOLS: a mission object whose model PC's form
+                          // can't hold, none there: its pool handle (int32)
+                          // and CObjectSaveStructure
+    SWAP_MODEL = 26,      // SCRIPTS: a building swap to or from such a
+                          // model, none in PC's form: type, index, new, old
+                          // (int32s)
+    ANIMGROUP_MODEL = 27, // SCRIPTS: an animation group attached to such a
+                          // ped, none in PC's form
+                          // (anim_group_attached_to_char)
   };
   // #6065: the order whole entries are kept in when the record doesn't fit
   // (docs/saves.md, "The save record")

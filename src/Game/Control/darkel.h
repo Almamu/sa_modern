@@ -8,8 +8,10 @@ class CVehicle;
 
 // RegisteredKills' size: a count per model for each of the two players. The ped
 // models (and the weapons') come before the vehicles', which start at 400. Real
-// names unknown: Android has the literals
-#define DARKEL_NUM_MODELS 800          // real name unknown
+// names unknown: Android has the literals. #6065: every model id
+// (ModelInfo.h's NUM_MODEL_INFOS, asserted in darkel.cpp), so a mod's peds and
+// vehicles at any id are counted; PC's 800
+#define DARKEL_NUM_MODELS 32768        // real name unknown
 #define DARKEL_NUM_PLAYERS 2           // real name unknown
 #define DARKEL_FIRST_VEHICLE_MODEL 400 // real name unknown
 
@@ -76,6 +78,10 @@ public:
   static int32 AmmoInterruptedWeapon;
   static GxtChar *pStartMessage;
   static int16 RegisteredKills[DARKEL_NUM_MODELS][DARKEL_NUM_PLAYERS];
+  // #6065: each player's kills of peds at ids from DARKEL_FIRST_VEHICLE_MODEL
+  // on (a mod's), which FindTotalPedsKilledByPlayer adds to PC's count of the
+  // first 400 ids. Not PC's: real name unknown
+  static int32 ms_anKillsOfPedsPastPc[DARKEL_NUM_PLAYERS];
   static bool bStandardSoundAndMessages;
   static bool bNeedHeadShot;
   static bool bProperKillFrenzy;

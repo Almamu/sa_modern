@@ -189,7 +189,9 @@ private:
   static int32 LoadClumpObject(const char *pLine);
   static int32 LoadVehicleObject(const char *pLine);
   static int32 LoadPedObject(const char *pLine);
-  static bool IsModelIdLoadable(const char *pLine, bool bPed,
+  static int32 FindPedLookAlike(int32 id, int32 type, int32 animGroup,
+                                int32 audioType); // #6065
+  static bool IsModelIdLoadable(const char *pLine,
                                 const char *pFilename); // #6064, #6065
   static bool IsModelTxdLoadable(const char *pLine,
                                  const char *pFilename); // #6065

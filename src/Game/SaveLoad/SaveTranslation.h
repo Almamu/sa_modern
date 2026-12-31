@@ -62,6 +62,9 @@ public:
   // blocks, which the sets number by their images, have no equal
   static int32 ResourceToPc(int32 index);
   static int32 ResourceFromPc(int32 index);
+  // #6065: whether PC 1.0 has a model at this id (data\pc-map.txt), for
+  // CSaveModContent::IsModModel; every id is when the map isn't there
+  static bool IsPcModel(int32 index);
 
   // the record: a value of the running game's, kept for a game with the PS2
   // set, or (#6065) what's past PC's sizes, kept in any build; priority is
@@ -80,6 +83,7 @@ private:
   static bool ms_bTablesLoaded;
   static bool ms_bTestTables; // UseTestTables
   static bool ms_bPcMapLoaded;
+  static bool ms_bPcMapTried; // LoadPcMap
   static SaveTranslationTables ms_Tables;
   static SaveExtension ms_Record; // what this save keeps (BeginSave)
   static SaveExtension ms_Loaded; // what the save being loaded kept (BeginLoad)
@@ -88,6 +92,7 @@ private:
 
   static void ReadRunModels(const char *pDatFile);
   static void LoadTables();
+  static void LoadPcMap();
   static void ReadRunWorld();
   static int32 Resource(int32 index, bool toPc);
 };
