@@ -240,7 +240,12 @@ GLuint ES2Texture::boundTextures[8] = {(GLuint)-1, (GLuint)-1, (GLuint)-1,
                                        (GLuint)-1, (GLuint)-1};
 GLuint ES2Texture::activeTextures[3];
 
-void ES2BindActiveTextures() { ES2Texture::BindActiveTextures(); }
+// perf (#5791): with the textures, RQ_PS2SHINE_FUSED's rounding at the
+// levels of the targets (ES2TargetsHighPrecision)
+void ES2BindActiveTextures() {
+  ES2Texture::BindActiveTextures();
+  ES2Shader::ApplyTargetLevels();
+}
 
 RQTexture *RQTexture::RQ_BACKEND_MEMBER(Create)(RQTextureFormat f,
                                                 unsigned int w, unsigned int h,
@@ -688,6 +693,8 @@ static void TargetTextureStorage(ES2RenderTarget *target, unsigned int width,
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA,
                  GL_UNSIGNED_BYTE, nullptr);
 }
+
+bool ES2TargetsHighPrecision() { return targetsHighPrecision; }
 
 void ES2TargetsSetHighPrecision(bool on) {
   if (on == targetsHighPrecision)

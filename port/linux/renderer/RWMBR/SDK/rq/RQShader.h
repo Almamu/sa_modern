@@ -1,6 +1,8 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include <string.h>
+
 // Bits of the shader flags (gl2toes2's curShaderStateFlags,
 // EmuShader::programFlags): the features a shader is built with, read off what
 // RQShader::BuildSource (RQES2ShaderBuilder.cpp) writes for each and the
@@ -123,6 +125,19 @@
 // map's from the light's reflection, times a colour, and nothing else (the pass
 // is added to the frame)
 #define SHADERFLAG_PS2SHINE SHADERFLAG_PCENVMAPS
+// perf (#5791): PS2SHINE with LIGHTING, which the passes never have (they're
+// unlit): the car mesh's own draw with its passes in it, one draw for three
+// (gl2toes2/ImplPCPipes.cpp's emu_PS2SetShineFused). The mesh's colour as
+// without the bits, then each pass's added as the target's blend would add it,
+// rounded to the target's levels (RQES2ShaderBuilder.cpp's
+// BuildShineFusedPixel): the first pass in PCEnvU/V/W/Combine and EnvMap
+// (unit 1), the second in PS2ShineU/V/W/Combine and ShineMap (unit 2, the
+// shadow map's: never with SHADERFLAG_SHADOWMAP). Only a draw with no blending
+// and no alpha test, which writes its colour whatever was under it, can be
+// fused (EmuShader::EvaluateRenderFlags)
+#define RQ_PS2SHINE_FUSED(flags)                                               \
+  (((flags) & SHADERFLAG_PS2SHINE) == SHADERFLAG_PS2SHINE &&                   \
+   ((flags) & SHADERFLAG_LIGHTING))
 // PC: D3D9's default render callback's rules (#4602,
 // world/pipe/p2/mbr/openglpipe.cpp)
 #define SHADERFLAG_PCMATERIALCOLOR                                             \
@@ -199,6 +214,15 @@ enum RQShaderVectorConstantID {
   SCV_ShadowTile1,
   SCV_ShadowTile2,
   SCV_ShadowNearTile,
+  // perf (#5791): RQ_PS2SHINE_FUSED's second pass's rows and colour, and the
+  // levels of the render target's channels (255, or 65535 at 16 bits), which
+  // each backend sets at the draw from the target it draws to
+  // (RQTargetLevels)
+  SCV_PS2ShineU,
+  SCV_PS2ShineV,
+  SCV_PS2ShineW,
+  SCV_PS2ShineCombine,
+  SCV_TargetLevels,
   SCV_MAX,
 };
 
@@ -226,6 +250,32 @@ enum RQConstantType {
   RQCT_Attribute,
   RQCT_MAX,
 };
+
+// perf (#5791): SCV_TargetLevels's value, the levels of a colour target's
+// channels: 65535 for Smooth Gradients' 16-bit targets, else 255 (each
+// backend's colour targets are RGBA8 or RGBA16 unorm; a "565" one is RGB8 or
+// RGBA16 too). Set by the backend at each draw of a shader that has it, from
+// the target the draw writes to
+inline void RQTargetLevels(bool sixteenBits, float *levels) {
+  const float level = sixteenBits ? 65535.0f : 255.0f;
+  for (int i = 0; i < 4; i++)
+    levels[i] = level;
+}
+
+// the same into a uniform block's bytes at the constant's offset (the Vulkan,
+// Direct3D and Metal backends' std140 blocks); whether they changed, so the
+// block is sent again
+inline bool RQSetTargetLevels(unsigned char *at, bool sixteenBits) {
+  float levels[4], current[4];
+  RQTargetLevels(sixteenBits, levels);
+  memcpy(current, at, sizeof(current));
+  bool changed = false;
+  for (int i = 0; i < 4; i++)
+    changed |= current[i] != levels[i];
+  if (changed)
+    memcpy(at, levels, sizeof(levels));
+  return changed;
+}
 
 class RQShader {
 protected:

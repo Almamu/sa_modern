@@ -302,6 +302,43 @@ void PortPipeDrawMeshShinePS2(RwResEntry *repEntry, RwInt32 mesh,
   }
 }
 
+void PortPipeDrawMeshWithShinePS2(RwResEntry *repEntry, RwInt32 mesh,
+                                  RwUInt32 flags,
+                                  const VehicleShinePS2Pass *passes,
+                                  RwInt32 numPasses) {
+  RxOpenGLMeshInstanceData *instanceData = GetMesh(repEntry, mesh);
+  // the passes drawn: a pass whose texture isn't there is left out
+  const VehicleShinePS2Pass *drawn[2];
+  RwInt32 numDrawn = 0;
+  for (RwInt32 i = 0; i < numPasses && numDrawn < 2; i++)
+    if (ShinePassTexture(passes[i].texture))
+      drawn[numDrawn++] = &passes[i];
+
+  // perf (#5791): one draw for the mesh and its passes where the emulation
+  // can fuse them (RQShader.h's RQ_PS2SHINE_FUSED: a lit mesh, no blending,
+  // no alpha test, no shadow map); a single pass is fused with a second of
+  // colour 0, which adds nothing
+  bool fused = false;
+  if (numDrawn > 0 && instanceData->material && _rwOpenGLLightingEnabled) {
+    const VehicleShinePS2Pass &a = *drawn[0];
+    const VehicleShinePS2Pass &b = *drawn[numDrawn > 1 ? 1 : 0];
+    if (emu_PS2SetShineFused(ShinePassTexture(a.texture),
+                             a.specular ? GL_TRUE : GL_FALSE, a.u, a.v, a.w,
+                             a.colour, ShinePassTexture(b.texture),
+                             b.specular ? GL_TRUE : GL_FALSE, b.u, b.v, b.w,
+                             numDrawn > 1 ? b.colour : 0.0f)) {
+      _rxOpenGLRenderMeshPC(instanceData, flags, FALSE);
+      fused = emu_PS2ShineFusedDrawn();
+      emu_PS2ResetShineFused();
+    } else
+      _rxOpenGLRenderMeshPC(instanceData, flags, FALSE);
+  } else
+    _rxOpenGLRenderMeshPC(instanceData, flags, FALSE);
+
+  if (!fused)
+    PortPipeDrawMeshShinePS2(repEntry, mesh, passes, numPasses);
+}
+
 void PortPipeDrawMeshPS2Building(RwResEntry *repEntry, RwInt32 mesh,
                                  RwUInt32 flags, const RwReal *ambient,
                                  const RwReal *matColour, RwReal limit,

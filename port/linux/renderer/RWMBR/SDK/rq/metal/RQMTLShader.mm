@@ -102,7 +102,12 @@ const char *const vectorNames[SCV_MAX] = {"AmbientLightColor",
                                           "ShadowTile0",
                                           "ShadowTile1",
                                           "ShadowTile2",
-                                          "ShadowNearTile"};
+                                          "ShadowNearTile",
+                                          "PS2ShineU",
+                                          "PS2ShineV",
+                                          "PS2ShineW",
+                                          "PS2ShineCombine",
+                                          "TargetLevels"};
 const char *const matrixNames[SCM_MAX] = {
     "ProjMatrix",   "ViewMatrix",  "ObjMatrix",   "NormalMatrix",
     "ShadowMatrix", "ShadowRing0", "ShadowRing1", "ShadowRing2"};
@@ -224,6 +229,20 @@ std::vector<unsigned> ReachableFlags() {
       if ((out[i] & ~scene) == instanced[p]) {
         out.push_back(out[i] | SHADERFLAG_INSTANCED);
         break;
+      }
+    }
+  }
+  // perf (#5791): vkspirv.py's fused(): the lit car mesh's draw with its PS2
+  // Visuals passes in it (RQShader.h's RQ_PS2SHINE_FUSED), with a texture or
+  // none, fog or none, never the alpha test or instances
+  for (unsigned lights = 0; lights <= SHADERFLAG_DIRLIGHTMAX; lights++) {
+    for (unsigned texture = 0; texture <= SHADERFLAG_TEXTURE;
+         texture += SHADERFLAG_TEXTURE) {
+      for (unsigned fog = 0; fog <= SHADERFLAG_FOG; fog += SHADERFLAG_FOG) {
+        for (unsigned c = 0; c < sizeof(colours) / sizeof(colours[0]); c++)
+          out.push_back(SHADERFLAG_PS2SHINE | SHADERFLAG_LIGHTING | texture |
+                        fog | colours[c] |
+                        (lights << SHADERFLAG_DIRLIGHTSHIFT));
       }
     }
   }

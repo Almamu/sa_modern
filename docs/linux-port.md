@@ -1136,6 +1136,29 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   `$GTASA_PORT_INSTANCE_TEST=1` draws every mesh of the building pipelines as one instance through it,
   `$GTASA_PORT_INSTANCE_TEST=2` as two at the same matrix where it neither blends nor leaves depth unwritten: both must
   draw what the plain draws do.
+- **PS2 Visuals' car shine in one draw** (#5791): a car mesh with the PS2's environment and specular passes
+  (`src/Game/Pipes/VehicleShinePS2.h`) is drawn once, not three times, where the draw can be fused:
+  `PortPipeDrawMeshWithShinePS2` (`glue/rwmbr_custompipes.cpp`) asks the emulator for the mesh's lit draw with both
+  passes in it (`emu_PS2SetShineFused`: `SHADERFLAG_PS2SHINE` with `SHADERFLAG_LIGHTING`, `RQShader.h`'s
+  `RQ_PS2SHINE_FUSED`, which the passes never have), and `EmuShader::EvaluateRenderFlags` fuses it only when the mesh
+  is drawn without blending, without the alpha test and without the shadow map (whose texture unit the second pass's
+  texture takes). Anywhere else (a see-through or alpha-tested material, Shadow Quality High, PC's own Direct3D 9
+  renderer, which has its own passes in `src/Game/Pipes/MBR`) the mesh is drawn and its passes follow it as before.
+  - The shader (`RQES2ShaderBuilder.cpp`'s `BuildShineFusedPixel`) works out what the three draws leave in the
+    target: the mesh's colour rounded to the target's levels (it has no blending, so it's written whatever was under
+    it), plus each pass's colour, clamped to 0-1 and rounded to the same levels, as the target's blend adds it. A sum
+    of whole levels rounds to itself and the clamp at 1 of each addition is the clamp of the sum, so the result is
+    the passes' in exact arithmetic. The levels are the target's: each backend sets `TargetLevels` (255, or 65535 with
+    Smooth Gradients' 16-bit targets) at each draw from the target it draws to (`RQTargetLevels`).
+  - Where the hardware's own conversions aren't exact, the pixels can differ a little. On RADV's Vulkan, an 8-bit
+    target's colour is exported as a 16-bit float rounded toward zero, which the three draws' blend sees and the
+    shader's rounding doesn't: 3-5% of a fused car's pixels are one level (of 255) apart. With 16-bit targets the
+    differences are at most 14-32 of 65535, under an 8-bit level. GL on radeonsi with 8-bit targets matched exactly.
+    In whole frames (one parked car, four shiny models, noon, night and rain, Vulkan, GL, and Direct3D 11 and 12
+    under wine) the branch differs from main no more than main from itself, from run to run (#6222).
+  - The fused sets are in `tools/vkspirv.py`'s `fused()` (96 sets: a texture or none, fog or none, the three lit
+    colour sources and 0-7 lights), so in the Vulkan and Direct3D tables and Metal's background compile.
+  - At San Fierro downtown's traffic jam it takes out about 85% of the passes' draws.
 - **Shadow Quality High's shadow map** (#6025, `src/Game/Renderer/ShadowMap.cpp`, docs/settings.md's `ShadowQuality`):
   the game draws its casters into a 4096x4096 camera texture (`PortShadowMapRasterSetup` makes it an RGBA8 target with
   a 24-bit depth) between `PortShadowMapBeginCasters` and `PortShadowMapEndCasters`, and the scene's stored meshes

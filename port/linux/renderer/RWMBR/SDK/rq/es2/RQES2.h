@@ -193,4 +193,11 @@ public:
   void SetColorAttribute(const float *val) override;
   void Select() override;
   void SetActive();
+  // perf (#5791): the active shader's SCV_TargetLevels, if it has it, at the
+  // levels of the targets drawn to (on the GL thread, before each draw)
+  static void ApplyTargetLevels();
 };
+
+// perf (#5791): whether the targets (the render targets' textures and the
+// back buffer, rwmbr_gl.cpp's TakeSmoothGradients) are 16 bits a channel
+bool ES2TargetsHighPrecision();

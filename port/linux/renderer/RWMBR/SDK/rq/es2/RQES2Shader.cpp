@@ -250,6 +250,11 @@ void ES2Shader::InitializeAfterCompile() {
   slot = glGetUniformLocation(fullProgram, "ShadowMap");
   if (slot != -1)
     glUniform1i(slot, 2);
+  // perf (#5791): RQ_PS2SHINE_FUSED's second pass's texture, on the shadow
+  // map's unit (never both)
+  slot = glGetUniformLocation(fullProgram, "ShineMap");
+  if (slot != -1)
+    glUniform1i(slot, 2);
 
   mBindings[SCM_ProjectionMatrix].Setup(fullProgram, "ProjMatrix");
   mBindings[SCM_ViewMatrix].Setup(fullProgram, "ViewMatrix");
@@ -319,6 +324,12 @@ void ES2Shader::InitializeAfterCompile() {
   vBindings[SCV_ShadowTile1].Setup(fullProgram, "ShadowTile1");
   vBindings[SCV_ShadowTile2].Setup(fullProgram, "ShadowTile2");
   vBindings[SCV_ShadowNearTile].Setup(fullProgram, "ShadowNearTile");
+  // perf (#5791): RQ_PS2SHINE_FUSED's (RQShader.h)
+  vBindings[SCV_PS2ShineU].Setup(fullProgram, "PS2ShineU");
+  vBindings[SCV_PS2ShineV].Setup(fullProgram, "PS2ShineV");
+  vBindings[SCV_PS2ShineW].Setup(fullProgram, "PS2ShineW");
+  vBindings[SCV_PS2ShineCombine].Setup(fullProgram, "PS2ShineCombine");
+  vBindings[SCV_TargetLevels].Setup(fullProgram, "TargetLevels");
   bonesLocation = glGetUniformLocation(fullProgram, "Bones");
 }
 
@@ -450,6 +461,14 @@ void ES2Shader::SetVectorConstant(RQShaderVectorConstantID id, const float *val,
   }
   // PC (perf1): what Select's Apply would send (Select)
   anyDirty |= vBindings[id].isDirty && vBindings[id].uniformID != -1;
+}
+
+void ES2Shader::ApplyTargetLevels() {
+  if (!activeShader || activeShader->vBindings[SCV_TargetLevels].uniformID < 0)
+    return;
+  float levels[4];
+  RQTargetLevels(ES2TargetsHighPrecision(), levels);
+  glUniform4fv(activeShader->vBindings[SCV_TargetLevels].uniformID, 1, levels);
 }
 
 void ES2Shader::SetColorAttribute(const float *val) {
