@@ -1154,6 +1154,8 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
     target's colour is exported as a 16-bit float rounded toward zero, which the three draws' blend sees and the
     shader's rounding doesn't: 3-5% of a fused car's pixels are one level (of 255) apart. With 16-bit targets the
     differences are at most 14-32 of 65535, under an 8-bit level. GL on radeonsi with 8-bit targets matched exactly.
+    In whole frames (one parked car, four shiny models, noon, night and rain, Vulkan, GL, and Direct3D 11 and 12
+    under wine) the branch differs from main no more than main from itself, from run to run (#6222).
   - The fused sets are in `tools/vkspirv.py`'s `fused()` (96 sets: a texture or none, fog or none, the three lit
     colour sources and 0-7 lights), so in the Vulkan and Direct3D tables and Metal's background compile.
   - At San Fierro downtown's traffic jam it takes out about 85% of the passes' draws.
