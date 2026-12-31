@@ -68,6 +68,7 @@ Core/Timer.h:36) and `s_...`: they keep their names, and new static members take
 | `m_b` | `bool`, `bool8` | `CStreamingBudget::ms_bTrace` (Renderer/StreamingBudget.h:59) |
 | `m_n` | integer, an id or an enum held as one | `CPed::m_nPedState` (Peds/Ped.h:365) |
 | `m_f` | `float` | `CPed::m_fCurrentHeading` (Peds/Ped.h:377) |
+| `m_d` | `double` (sa_modern's few: the clocks' fractions) | `CTimer::ms_dTimeFraction` (Core/Timer.h:273) |
 | `m_p` | pointer | `CPed::m_pPedIntelligence` (Peds/Ped.h:337) |
 | `m_a` | array (then the element's letter: `m_af`, `m_an`) | `CPerfOverlay::ms_afGraphMs` (Core/PerfOverlay.h:132) |
 | `m_vec` | `CVector` | `CPed::m_vecGroundOffset` (Peds/Ped.h:382) |
