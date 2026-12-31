@@ -258,7 +258,6 @@ enum {
 #define LOD_SLIDER_X 448.0f                 // SLIDER_X less the extra length
 #define LOD_SLIDER_LENGTH 152.0f            // 1.52 times SLIDER_LENGTH
 #define LOD_SLIDER_SEGMENTS 24              // DisplaySlider's 16, as much more
-float LodSliderPosition(float lod);         // #5729: Frontend.cpp
 #define MOUSE_ACCEL_SLIDER_POSITIONS 16     // the fix's own (#5525)
 #define MOUSE_ACCEL_STEPS_PER_DOUBLING 3.0f // the fix's own (#5525)
 
@@ -864,7 +863,7 @@ public:
   // the slot a row shows (1 for TI_SLOT1...): a save's slot, SAVE_LIST_NEW_SAVE
   // for the Save page's New save row, SAVE_LIST_NO_SAVES for Load or Delete's
   // one row when there are none, SAVE_LIST_NONE for a row past the end
-  int32 GetSaveListRowSlot(Int32 Row);
+  int32 GetSaveListRowSlot(int32 Row);
   // each frame, before the input and the drawing: the rows past the list's end
   // skipped, the cursor kept on a row
   void UpdateSaveListRows();
@@ -873,6 +872,115 @@ public:
   void SaveListUserInput(bool8 *pGoDownMenu, bool8 *pGoUpMenu);
   // the scroll bar right of the rows, when the list is longer than them
   void DrawSaveListScrollBar();
+
+public:
+  // sa_modern's, not PC's: the port's settings (Frontend_PC.cpp says more at
+  // each), read by the platform layer and the renderers too
+  // sa.ini's resolution (#5664) as its number in RenderWare's mode list, -1
+  // for none (osw.cpp's psSelectDevice)
+  static RwInt32 SavedResolutionMode();
+  static int32 GetFrameLimit();
+  static bool GetVerticalSync();
+  static bool GetFramePacing();
+  static bool GetSkipDeviceWindow();
+  static void SetSkipDeviceWindow(bool skip);
+  static int8 GetWindowMode();
+  static void SetWindowMode(int8 Mode);
+  static void ToggleWindowMode();
+  static bool GetSmoothGradients();
+  // PS2 Visuals (#5791, Display > Graphics): the PlayStation 2's look where it
+  // differs from PC's (the post effects and timecycp.dat's PS2 colours so far).
+  // Off, the default, is PC's. Kept in sa.ini as [Display] PS2Visuals; a change
+  // is used at once (the time cycle's colours are read again)
+  static bool GetPS2Visuals();
+  // Display > Graphics' Vector Map and Icons (#5977, docs/vector-art.md): not
+  // PC's. On, the radar map, the blips, the HUD's sprites, the weapon icons and
+  // the radio logos are drawn from SVG files (CVectorArt) in place of PC's
+  // textures. Kept in sa.ini ([Display] VectorArt); a change is used at once
+  static bool GetVectorArt();
+  // Display's HUD page's settings (sa.ini's [Display] HudAspect and HudScale):
+  // HUD Aspect Widescreen (false: 4:3, the default) and HUD Scale in percent
+  // (50 to 150, 100 the default)
+  static bool GetHudWidescreen();
+  static int32 GetHudScalePercent();
+  static float GetRenderScale();
+  static float ClampRenderScale(float scale); // PortRenderScale's too
+  static int32 GetSubtitleSetting(int32 Setting);
+  // the ports' languages: the language screen lists every LANGUAGE whose GXT
+  // is in text\, and m_PrefsLanguage becomes the system's (a LANGUAGE) when its
+  // GXT is there, else English; InitialiseLanguage calls it
+  static void InitialiseLanguages(int32 SystemLanguage);
+
+private:
+  // sa_modern's, not PC's (Frontend_PC.cpp says more at each): sa.ini's
+  // settings, -1 until read, and the rows that show and change them
+  static const int *GetRedefineActions(bool bOnFoot, int32 *pCount);
+  static const char *GetControllerActionTextKey(int32 Action, bool bOnFoot);
+  static int32 GetControllerActionOfRow(int32 Row, bool bOnFoot);
+  static int32 ms_nChosenFrameLimit;
+  static void ChangeFrameLimit(int32 step);
+  static int8 ms_nChosenVerticalSync;
+  static void SetVerticalSync(bool on);
+  static int8 ms_nChosenVibration;
+  static bool GetVibration();
+  static void SetVibration(bool on);
+  static int8 ms_nChosenFramePacing;
+  static void SetFramePacing(bool on);
+  static int8 ms_nChosenSkipDeviceWindow;
+  static int8 ms_nChosenWindowMode;
+  static int8 ms_nLastFullScreenMode;
+  static const char *GetWindowModeTextKey();
+  static int32 ms_nChosenDisplay;
+  static int32 GetMenuDisplay();
+  static void ChangeMenuDisplay(int32 Step);
+  static int32 ms_nChosenRenderer;
+  static int32 GetMenuRenderer();
+  static void ChangeMenuRenderer(int32 Step);
+  static const char *GetMenuRendererText();
+  // #6026: a setting read only at the start (Display > Screen's Renderer or
+  // Monitor) differs from the one in use
+  static bool IsRestartNeeded();
+  static bool SameSetting(float a, float b);
+  static int32 GetGraphicsPreset();
+  static int32 ms_nGraphicsPresetShown;
+  static void ApplyGraphicsPresetRows(int32 Preset);
+  static int32 GraphicsPresetAntiAliasing(int32 Preset);
+  static const char *GetMenuDisplayText();
+  static int8 ms_nChosenSmoothGradients;
+  static void SetSmoothGradients(bool on);
+  static int8 ms_nChosenPS2Visuals;
+  static void SetPS2Visuals(bool on);
+  static int8 ms_nChosenVectorArt;
+  static void SetVectorArt(bool on);
+  static int32 ClampHudScale(int32 percent);
+  static int8 ms_nChosenHudAspect;
+  static int16 ms_nChosenHudScale;
+  static void SetHudWidescreen(bool on);
+  static void SetHudScalePercent(int32 percent);
+  static void ChangeHudScale(int8 direction);
+  static float ms_fChosenRenderScale;
+  static void SetRenderScale(float scale);
+  static void ChangeRenderScale(int8 direction);
+  static float StepSpawnDistance(float scale, int8 direction, float lowest,
+                                 float highest, float step);
+  struct SubtitleSetting;
+  static SubtitleSetting ms_aSubtitleSettings[]; // SUBTITLE_SETTING_COUNT
+  static void SetSubtitleSetting(int32 Setting, int32 value);
+  static void ChangeSubtitleSetting(int32 Setting, int8 direction);
+  static bool GetFxaaSetting();
+  static void SetFxaaSetting(bool on);
+  static int32 AntiAliasingInUse();
+  static bool AntiAliasingEntryOffered(int32 Entry);
+  static int32 AntiAliasingEntryOf(int32 Value);
+  static void ChangeAntiAliasingLevel(int32 step);
+  static const char *GetAntiAliasingText(int32 Value);
+  static bool LanguageTextExists(int32 Language);
+  // sa_modern's, not PC's (Frontend.cpp): the mouse speed's and the draw
+  // distance's sliders (#5525, #5729), and the pad's Start (#5547; the
+  // PlayStation 2 menu style's tabs and pages too, Frontend_PS2.cpp)
+  static float MouseAccelSliderPosition(float Accel);
+  static float LodSliderPosition(float lod);
+  static bool PadStartJustDown();
 };
 
 // the save list's rows (#5738): GetSaveListRowSlot's values for rows that show
@@ -885,8 +993,9 @@ public:
 // The menu style (#5680): the PlayStation 2's, the default, or PC's. Kept in
 // sa.ini as [Display] MenuStyle
 bool8 GetMenuStylePS2();
-// Frontend_PC.cpp (#6026): Display > Graphics' Graphics Preset row: the preset
-// the settings are (or Custom), and the row's choice not applied yet (-1 none)
+// Frontend_PC.cpp (#6026): Display > Graphics' Graphics Preset row's presets
+// (CMenuManager::GetGraphicsPreset: the preset the settings are, or Custom;
+// ms_nGraphicsPresetShown: the row's choice not applied yet, -1 none)
 enum {
   GRAPHICS_PRESET_VERY_LOW,
   GRAPHICS_PRESET_LOW,
@@ -897,38 +1006,13 @@ enum {
   NUM_GRAPHICS_PRESETS,
   GRAPHICS_PRESET_CUSTOM = NUM_GRAPHICS_PRESETS,
 };
-int32 GetGraphicsPreset();
-extern int32 GraphicsPresetShown;
-// Frontend_PC.cpp (#6026): a setting read only at the start (Display > Screen's
-// Renderer or Monitor) differs from the one in use
-bool8 IsRestartNeeded();
 // the restart notice's line in the PlayStation 2 menu style, above its tabs
 #define PS2_RESTART_NOTICE_Y 358.0f
 void SetMenuStylePS2(bool8 bPS2);
 // aScreens set to the style's table (the PS2 one built the first time): whether
 // it's the PS2's
 bool8 UseMenuStyleTable();
-// PS2 Visuals (#5791, Display > Graphics; Frontend_PC.cpp): the PlayStation 2's
-// look where it differs from PC's (the post effects and timecycp.dat's PS2
-// colours so far). Off, the default, is PC's. Kept in sa.ini as [Display]
-// PS2Visuals; a change is used at once (the time cycle's colours are read
-// again)
-bool8 GetPS2Visuals();
-void SetPS2Visuals(bool8 on);
-// Display > Graphics' Vector Map and Icons (#5977, docs/vector-art.md): not
-// PC's. On, the radar map, the blips, the HUD's sprites, the weapon icons and
-// the radio logos are drawn from SVG files (CVectorArt) in place of PC's
-// textures. Kept in sa.ini ([Display] VectorArt); a change is used at once
-bool8 GetVectorArt();
-void SetVectorArt(bool8 on);
 
 extern CMenuManager FrontEndMenuManager;
-// sa.ini's resolution (#5664) as its number in RenderWare's mode list, -1 for
-// none (Frontend_PC.cpp; osw.cpp's psSelectDevice)
-RwInt32 SavedResolutionMode();
-// the ports' languages (Frontend_PC.cpp): the language screen lists every
-// LANGUAGE whose GXT is in text\, and m_PrefsLanguage becomes the system's (a
-// LANGUAGE) when its GXT is there, else English; InitialiseLanguage calls it
-void InitialiseLanguages(int32 SystemLanguage);
 // Frontend.cpp's
 extern bool gbModelViewer;

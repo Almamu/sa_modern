@@ -106,4 +106,9 @@ private:
   static void RenderLoadingBar();
   static void StartFading();
   static float GetClockTime(bool bRealTime);
+
+private:
+  // sa_modern's, not PC's (#5539, loadingscreen.cpp): sa.ini's SkipIntro, -1
+  // until read
+  static int ms_nSkipIntro;
 };

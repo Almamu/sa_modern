@@ -945,7 +945,7 @@ float CPhysical::GetLightingFromCol(bool bLightForRender) const {
   // menu's brightness also lights peds and vehicles from the collision's
   // lighting; PC's leaves them out of it
   float fAmbientLight;
-  if (GetPS2Visuals())
+  if (CMenuManager::GetPS2Visuals())
     fAmbientLight =
         (CTimeCycle::GetAmbientRed() + CTimeCycle::GetAmbientGreen() +
          CTimeCycle::GetAmbientBlue()) *

@@ -55,10 +55,6 @@
 #include <string.h>
 #include <time.h>
 
-static bool8 GetFxaaSetting(); // the port's FXAA setting, for the Antialiasing
-                               // setting (below)
-int32 AntiAliasingInUse();     // the Antialiasing row's value in use (below)
-
 #include "../Core/Main.h"
 
 // The numbers left bare in this file (#4452) are the PC menus' layout: places
@@ -134,13 +130,14 @@ static const int ControllerActionsAvailableInCar[NUM_REDEFINE_CAR_ACTIONS] = {
 // names each pad button's actions as Controller Setup's lists do: the actions
 // of the list on foot or in a vehicle, and each one's text
 // (DrawControllerSetupScreen's)
-const int *GetRedefineActions(bool8 bOnFoot, Int32 *pCount) {
+const int *CMenuManager::GetRedefineActions(bool bOnFoot, int32 *pCount) {
   *pCount = bOnFoot ? NUM_REDEFINE_FOOT_ACTIONS : NUM_REDEFINE_CAR_ACTIONS;
   return bOnFoot ? ControllerActionsAvailableOnFoot
                  : ControllerActionsAvailableInCar;
 }
 
-const char *GetControllerActionTextKey(Int32 Action, bool8 bOnFoot) {
+const char *CMenuManager::GetControllerActionTextKey(int32 Action,
+                                                     bool bOnFoot) {
   static const char *const Keys[NUM_OF_CLASSIC_ACTIONS] = {
       "FEC_FIR", "FEC_FIA", "FEC_NWE", "FEC_PWE", "FEC_FOR", "FEC_BAC",
       "FEC_LEF", "FEC_RIG", "FEC_PLU", "FEC_PLD", "FEC_COY", "FEC_CON",
@@ -170,7 +167,7 @@ const char *GetControllerActionTextKey(Int32 Action, bool8 bOnFoot) {
 // style's Controller page (#5680): the action a pad's bindings are kept for, or
 // -1 where the row has none there. The pad's (m_ControlMethod's joypad) look
 // left and right on foot
-Int32 GetControllerActionOfRow(Int32 Row, bool8 bOnFoot) {
+int32 CMenuManager::GetControllerActionOfRow(int32 Row, bool bOnFoot) {
   if (bOnFoot) {
     switch (Row) {
     case CONT_FIRE:
@@ -357,8 +354,6 @@ void CMenuManager::DisplayNoCDScreen() {
   }
 }
 
-int32 GetFrameLimit(); // the frame limit (below)
-
 // The settings are kept in sa.ini (#5664; Core/UserSettings.cpp; the user's
 // decision, 2026-12-13): every setting in one text file in the user folder,
 // which can be edited. PC wrote them to gta_sa.set, a binary file in PC's order
@@ -380,7 +375,7 @@ void CMenuManager::SaveSettings() {
 
   // the first player's settings in their places while the menu shows the
   // second player's (#5954), and his kept as his
-  Int32 ShownPlayer = CPlayerPads::MenuPlayer();
+  int32 ShownPlayer = CPlayerPads::MenuPlayer();
   CPlayerPads::ShowInMenu(0);
 
   CMenuSettings Settings;
@@ -457,7 +452,7 @@ void CMenuManager::SaveSettings() {
 // size; -1 if sa.ini has none, or the display hasn't that mode (a first start's
 // choice is made then). The Linux and macOS ports find it in their own list
 // (osw_linux.cpp's SavedVideoMode)
-RwInt32 SavedResolutionMode() {
+RwInt32 CMenuManager::SavedResolutionMode() {
   std::string Text;
   int Width, Height, Depth;
   if (!CUserSettings::Get("Display", "Resolution", &Text))
@@ -485,14 +480,6 @@ RwInt32 SavedResolutionMode() {
               Text.c_str());
   return -1;
 }
-
-// Controller Setup's Vibration row (#5638, below SetVerticalSync): PC's
-// m_PrefsUseVibration, kept in sa.ini
-bool8 GetVibration();
-static void SetVibration(bool8 on);
-bool8 GetVerticalSync();
-bool8 GetSmoothGradients();
-bool8 GetFramePacing();
 
 void CMenuManager::LoadSettings() {
   int32 PreviousLanguage = m_PrefsLanguage;
@@ -665,24 +652,24 @@ void CMenuManager::ResetHelperText() {
 // m_PrefsFrameLimiter from it. A .set PC saved with the limiter on gave 30,
 // with it off the registry's limit (uncapped if none), as the import takes them
 static const int32 FrameLimits[] = {25, 30, 60, 90, 120, 140, 300, 0};
-static int32 ChosenFrameLimit = -1; // sa.ini's, read once
+int32 CMenuManager::ms_nChosenFrameLimit = -1; // sa.ini's, read once
 
-int32 GetFrameLimit() {
-  if (ChosenFrameLimit < 0)
+int32 CMenuManager::GetFrameLimit() {
+  if (ms_nChosenFrameLimit < 0)
     ReadRegistryNumber("FrameLimit",
-                       &ChosenFrameLimit); // 0 (uncapped) if there's none
+                       &ms_nChosenFrameLimit); // 0 (uncapped) if there's none
   if (FrontEndMenuManager.m_PrefsFrameLimiter)
     return 30;
   for (int32 i = 0; i < (int32)(sizeof(FrameLimits) / sizeof(FrameLimits[0]));
        i++) {
-    if (FrameLimits[i] == ChosenFrameLimit && ChosenFrameLimit != 30)
-      return ChosenFrameLimit;
+    if (FrameLimits[i] == ms_nChosenFrameLimit && ms_nChosenFrameLimit != 30)
+      return ms_nChosenFrameLimit;
   }
   return 0;
 }
 
 // the next limit (step 1) or the one before (-1), wrapping
-static void ChangeFrameLimit(int32 step) {
+void CMenuManager::ChangeFrameLimit(int32 step) {
   const int32 count = (int32)(sizeof(FrameLimits) / sizeof(FrameLimits[0]));
   int32 limit = GetFrameLimit();
   int32 index = 0;
@@ -691,10 +678,10 @@ static void ChangeFrameLimit(int32 step) {
       index = i;
   }
   index = (index + step + count) % count;
-  ChosenFrameLimit = FrameLimits[index];
-  FrontEndMenuManager.m_PrefsFrameLimiter = ChosenFrameLimit == 30;
+  ms_nChosenFrameLimit = FrameLimits[index];
+  FrontEndMenuManager.m_PrefsFrameLimiter = ms_nChosenFrameLimit == 30;
   char value[16];
-  sprintf(value, "%d", (int)ChosenFrameLimit);
+  sprintf(value, "%d", (int)ms_nChosenFrameLimit);
   WriteRegistryString("FrameLimit", value);
 }
 
@@ -707,23 +694,23 @@ static void ChangeFrameLimit(int32 step) {
 // VerticalSync, 1 on (the default), 0 off; the registry's name for it is
 // "AllowTearing", its opposite. A sa.ini without it gets 1 written, so the
 // choice is there to find. PC's Widescreen setting stays, ignored
-static int8 ChosenVerticalSync = -1; // sa.ini's, read once
+int8 CMenuManager::ms_nChosenVerticalSync = -1; // sa.ini's, read once
 
-bool8 GetVerticalSync() {
-  if (ChosenVerticalSync < 0) {
+bool CMenuManager::GetVerticalSync() {
+  if (ms_nChosenVerticalSync < 0) {
     int32 value;
     if (!ReadRegistryNumber("AllowTearing", &value))
       WriteRegistryString("AllowTearing", "0");
-    ChosenVerticalSync = value == 1 ? 0 : 1;
+    ms_nChosenVerticalSync = value == 1 ? 0 : 1;
   }
-  return ChosenVerticalSync != 0;
+  return ms_nChosenVerticalSync != 0;
 }
 
 // the row's toggle, and Display Setup's Restore Defaults (on; not in
 // SetDefaultPreferences, which the menu's constructor calls before sa.ini is
 // read)
-static void SetVerticalSync(bool8 on) {
-  ChosenVerticalSync = on ? 1 : 0;
+void CMenuManager::SetVerticalSync(bool on) {
+  ms_nChosenVerticalSync = on ? 1 : 0;
   WriteRegistryString("AllowTearing", on ? "0" : "1");
 }
 
@@ -738,24 +725,24 @@ static void SetVerticalSync(bool8 on) {
 // ([Controls] Vibration, #5664): 0 for off, anything else or none for on (the
 // default). A sa.ini without it gets "1" written, so the choice is there to
 // find. LoadSettings puts it in m_PrefsUseVibration at the start
-static int8 ChosenVibration = -1; // sa.ini's, read once
+int8 CMenuManager::ms_nChosenVibration = -1; // sa.ini's, read once
 
-bool8 GetVibration() {
-  if (ChosenVibration < 0) {
+bool CMenuManager::GetVibration() {
+  if (ms_nChosenVibration < 0) {
     int32 value = 1;
     if (!ReadRegistryNumber("Vibration", &value)) {
       WriteRegistryString("Vibration", "1");
       value = 1;
     }
-    ChosenVibration = value == 0 ? 0 : 1;
+    ms_nChosenVibration = value == 0 ? 0 : 1;
   }
-  return ChosenVibration != 0;
+  return ms_nChosenVibration != 0;
 }
 
 // the row's toggle, and Controller Setup's Restore Defaults (on, as PC's
 // constructor sets it)
-static void SetVibration(bool8 on) {
-  ChosenVibration = on ? 1 : 0;
+void CMenuManager::SetVibration(bool on) {
+  ms_nChosenVibration = on ? 1 : 0;
   FrontEndMenuManager.m_PrefsUseVibration = on;
   WriteRegistryString("Vibration", on ? "1" : "0");
 }
@@ -768,27 +755,27 @@ static void SetVibration(bool8 on) {
 // FramePacing, #5664), 1 on, anything else or none off (the default); a sa.ini
 // without it gets "0" written, so the choice is there to find.
 // $GTASA_PORT_FRAME_PACING's 0 or 1 overrides it (a test's). Read once
-static int8 ChosenFramePacing = -1; // sa.ini's, read once
+int8 CMenuManager::ms_nChosenFramePacing = -1; // sa.ini's, read once
 
-bool8 GetFramePacing() {
-  if (ChosenFramePacing < 0) {
+bool CMenuManager::GetFramePacing() {
+  if (ms_nChosenFramePacing < 0) {
     int32 value;
     if (!ReadRegistryNumber("FramePacing", &value)) {
       WriteRegistryString("FramePacing", "0");
       value = 0;
     }
-    ChosenFramePacing = value == 1 ? 1 : 0;
+    ms_nChosenFramePacing = value == 1 ? 1 : 0;
     const char *test = psGetEnvironment("GTASA_PORT_FRAME_PACING");
     if (test && *test)
-      ChosenFramePacing = atoi(test) != 0 ? 1 : 0;
+      ms_nChosenFramePacing = atoi(test) != 0 ? 1 : 0;
   }
-  return ChosenFramePacing != 0;
+  return ms_nChosenFramePacing != 0;
 }
 
 // the Screen page's row (#5683) and its Restore Defaults (off): the frame loop
 // reads it at every frame
-static void SetFramePacing(bool8 on) {
-  ChosenFramePacing = on ? 1 : 0;
+void CMenuManager::SetFramePacing(bool on) {
+  ms_nChosenFramePacing = on ? 1 : 0;
   WriteRegistryString("FramePacing", on ? "1" : "0");
 }
 
@@ -802,19 +789,19 @@ static void SetFramePacing(bool8 on) {
 // the Screen page's Start-up Window row (Show or Skip) changes it for the next
 // start. Kept in sa.ini ([Display] SkipDeviceWindow), 1 skip, anything else or
 // none show (the default). macOS has no window (one renderer) and no row
-static int8 ChosenSkipDeviceWindow = -1; // sa.ini's, read once
+int8 CMenuManager::ms_nChosenSkipDeviceWindow = -1; // sa.ini's, read once
 
-bool8 GetSkipDeviceWindow() {
-  if (ChosenSkipDeviceWindow < 0) {
+bool CMenuManager::GetSkipDeviceWindow() {
+  if (ms_nChosenSkipDeviceWindow < 0) {
     int32 value;
-    ChosenSkipDeviceWindow =
+    ms_nChosenSkipDeviceWindow =
         ReadRegistryNumber("SkipDeviceWindow", &value) && value == 1 ? 1 : 0;
   }
-  return ChosenSkipDeviceWindow != 0;
+  return ms_nChosenSkipDeviceWindow != 0;
 }
 
-void SetSkipDeviceWindow(bool8 skip) {
-  ChosenSkipDeviceWindow = skip ? 1 : 0;
+void CMenuManager::SetSkipDeviceWindow(bool skip) {
+  ms_nChosenSkipDeviceWindow = skip ? 1 : 0;
   WriteRegistryString("SkipDeviceWindow", skip ? "1" : "0");
 }
 
@@ -835,23 +822,23 @@ void SetSkipDeviceWindow(bool8 skip) {
 void ApplyWindowMode(int32 Mode);
 static const char *const WindowModeNames[NUM_WINDOW_MODES] = {
     "fullscreen", "borderless", "windowed"};
-static int8 ChosenWindowMode = -1; // sa.ini's, read once
-static int8 LastFullScreenMode =
+int8 CMenuManager::ms_nChosenWindowMode = -1; // sa.ini's, read once
+int8 CMenuManager::ms_nLastFullScreenMode =
     WINDOW_MODE_FULL_SCREEN; // where Alt+Enter goes back to from a window
 
-int8 GetWindowMode() {
-  if (ChosenWindowMode < 0) {
+int8 CMenuManager::GetWindowMode() {
+  if (ms_nChosenWindowMode < 0) {
     char Value[32];
-    ChosenWindowMode = WINDOW_MODE_FULL_SCREEN;
+    ms_nChosenWindowMode = WINDOW_MODE_FULL_SCREEN;
     memset(Value, 0, sizeof(Value));
     if (!ReadRegistryText("WindowMode", Value, sizeof(Value) - 1))
       WriteRegistryString("WindowMode",
                           WindowModeNames[WINDOW_MODE_FULL_SCREEN]);
     else {
-      bool8 Known = false;
+      bool Known = false;
       for (int32 i = 0; i < NUM_WINDOW_MODES; i++) {
         if (stricmp(Value, WindowModeNames[i]) == 0) {
-          ChosenWindowMode = (int8)i;
+          ms_nChosenWindowMode = (int8)i;
           Known = true;
         }
       }
@@ -865,21 +852,21 @@ int8 GetWindowMode() {
                             WindowModeNames[WINDOW_MODE_FULL_SCREEN]);
       }
     }
-    if (ChosenWindowMode != WINDOW_MODE_WINDOWED)
-      LastFullScreenMode = ChosenWindowMode;
+    if (ms_nChosenWindowMode != WINDOW_MODE_WINDOWED)
+      ms_nLastFullScreenMode = ms_nChosenWindowMode;
   }
-  return ChosenWindowMode;
+  return ms_nChosenWindowMode;
 }
 
 // the row's choice, Alt+Enter's and Restore Defaults' (Full Screen): kept in
 // sa.ini and shown at once
-void SetWindowMode(int8 Mode) {
+void CMenuManager::SetWindowMode(int8 Mode) {
   if (Mode < 0 || Mode >= NUM_WINDOW_MODES)
     Mode = WINDOW_MODE_FULL_SCREEN;
-  const bool8 Changed = Mode != GetWindowMode();
-  ChosenWindowMode = Mode;
+  const bool Changed = Mode != GetWindowMode();
+  ms_nChosenWindowMode = Mode;
   if (Mode != WINDOW_MODE_WINDOWED)
-    LastFullScreenMode = Mode;
+    ms_nLastFullScreenMode = Mode;
   if (!Changed)
     return;
   WriteRegistryString("WindowMode", WindowModeNames[Mode]);
@@ -887,15 +874,15 @@ void SetWindowMode(int8 Mode) {
 }
 
 // Alt+Enter (osw.cpp's MainWndProc, osw_linux.cpp's PORT_EVENT_TOGGLE_WINDOW)
-void ToggleWindowMode() {
+void CMenuManager::ToggleWindowMode() {
   SetWindowMode(GetWindowMode() == WINDOW_MODE_WINDOWED
-                    ? LastFullScreenMode
+                    ? ms_nLastFullScreenMode
                     : (int8)WINDOW_MODE_WINDOWED);
 }
 
 // the row's text (Frontend.cpp's DrawStandardMenus): sa_data_files' FED_WMF,
 // FED_WMB, FED_WMW
-const char *GetWindowModeTextKey() {
+const char *CMenuManager::GetWindowModeTextKey() {
   static const char *const Keys[NUM_WINDOW_MODES] = {"FED_WMF", "FED_WMB",
                                                      "FED_WMW"};
   return Keys[GetWindowMode()];
@@ -911,25 +898,25 @@ int32 MenuGetNumDisplays();
 int32 MenuGetDisplayInUse();
 void MenuGetDisplayName(int32 Display, char *pName, int32 Size);
 void MenuSetDisplay(int32 Display);
-static int32 ChosenDisplay =
+int32 CMenuManager::ms_nChosenDisplay =
     -1; // sa.ini's, read once; the one in use until the row changes it
 
-int32 GetMenuDisplay() {
-  if (ChosenDisplay < 0)
-    ChosenDisplay = MenuGetDisplayInUse();
-  if (ChosenDisplay < 0 || ChosenDisplay >= MenuGetNumDisplays())
-    ChosenDisplay = 0;
-  return ChosenDisplay;
+int32 CMenuManager::GetMenuDisplay() {
+  if (ms_nChosenDisplay < 0)
+    ms_nChosenDisplay = MenuGetDisplayInUse();
+  if (ms_nChosenDisplay < 0 || ms_nChosenDisplay >= MenuGetNumDisplays())
+    ms_nChosenDisplay = 0;
+  return ms_nChosenDisplay;
 }
 
 // the next display (step 1) or the one before (-1), wrapping; kept at once, as
 // the registry's rows are
 // the registry's rows are. #6026: no helper text while the row changes; the
 // restart notice comes on leaving the page (IsRestartNeeded)
-static void ChangeMenuDisplay(int32 Step) {
+void CMenuManager::ChangeMenuDisplay(int32 Step) {
   const int32 Count = MenuGetNumDisplays();
-  ChosenDisplay = (GetMenuDisplay() + Step + Count) % Count;
-  MenuSetDisplay(ChosenDisplay);
+  ms_nChosenDisplay = (GetMenuDisplay() + Step + Count) % Count;
+  MenuSetDisplay(ms_nChosenDisplay);
 }
 
 // Display > Screen's Renderer row (#6026; the user's layout, 2026-12-29): not
@@ -942,27 +929,27 @@ int32 MenuGetRendererInUse();
 int32 MenuGetSavedRenderer();
 void MenuGetRendererName(int32 Renderer, char *pName, int32 Size);
 void MenuSetRenderer(int32 Renderer);
-static int32 ChosenRenderer = -1; // sa.ini's, read once
+int32 CMenuManager::ms_nChosenRenderer = -1; // sa.ini's, read once
 
-int32 GetMenuRenderer() {
-  if (ChosenRenderer < 0)
-    ChosenRenderer = MenuGetSavedRenderer();
-  if (ChosenRenderer < 0 || ChosenRenderer >= MenuGetNumRenderers())
-    ChosenRenderer = MenuGetRendererInUse();
-  if (ChosenRenderer < 0 || ChosenRenderer >= MenuGetNumRenderers())
-    ChosenRenderer = 0;
-  return ChosenRenderer;
+int32 CMenuManager::GetMenuRenderer() {
+  if (ms_nChosenRenderer < 0)
+    ms_nChosenRenderer = MenuGetSavedRenderer();
+  if (ms_nChosenRenderer < 0 || ms_nChosenRenderer >= MenuGetNumRenderers())
+    ms_nChosenRenderer = MenuGetRendererInUse();
+  if (ms_nChosenRenderer < 0 || ms_nChosenRenderer >= MenuGetNumRenderers())
+    ms_nChosenRenderer = 0;
+  return ms_nChosenRenderer;
 }
 
-static void ChangeMenuRenderer(int32 Step) {
+void CMenuManager::ChangeMenuRenderer(int32 Step) {
   const int32 Count = MenuGetNumRenderers();
   if (Count < 1)
     return;
-  ChosenRenderer = (GetMenuRenderer() + Step + Count) % Count;
-  MenuSetRenderer(ChosenRenderer);
+  ms_nChosenRenderer = (GetMenuRenderer() + Step + Count) % Count;
+  MenuSetRenderer(ms_nChosenRenderer);
 }
 
-const char *GetMenuRendererText() {
+const char *CMenuManager::GetMenuRendererText() {
   static char Text[32];
   MenuGetRendererName(GetMenuRenderer(), Text, sizeof(Text));
   return Text;
@@ -973,13 +960,11 @@ const char *GetMenuRendererText() {
 // use, so that leaving the page says a restart is needed (HELPER_RESTART).
 // Every other row of Display's pages is used at once, the graphics presets'
 // among them
-bool8 IsRestartNeeded() {
+bool CMenuManager::IsRestartNeeded() {
   return GetMenuDisplay() != MenuGetDisplayInUse() ||
          (MenuGetNumRenderers() > 1 &&
           GetMenuRenderer() != MenuGetRendererInUse());
 }
-
-static void SetSmoothGradients(bool8 on); // below
 
 // Display > Graphics' Graphics Preset row (#6026; the user's table,
 // 2026-12-29): every row of Graphics and View Distance at once, and nothing
@@ -989,11 +974,11 @@ static void SetSmoothGradients(bool8 on); // below
 // key of its own: the row shows the preset the settings are, or Custom
 struct GraphicsPresetValues {
   int8 Shadow, Particle, Vegetation, Reflection, Cloud, Anisotropy;
-  bool8 MipMap;
+  bool MipMap;
   int8 AntiAliasing; // the level: 1 none, 2, 4, 8
-  bool8 Fxaa, SmoothGradients;
+  bool Fxaa, SmoothGradients;
   float Lod;
-  bool8 DrawToFog;
+  bool DrawToFog;
   float Grass, CarSpawn, PedSpawn; // Grass 0: PC's (the row's Off)
 };
 
@@ -1028,11 +1013,11 @@ static const GraphicsPresetValues GraphicsPresets[NUM_GRAPHICS_PRESETS] = {
      true, 8, false, true, LOD_MAX, true, 3.0f, 3.0f, 3.0f},
 };
 
-static bool8 SameSetting(float a, float b) { return ABS(a - b) < 0.01f; }
+bool CMenuManager::SameSetting(float a, float b) { return ABS(a - b) < 0.01f; }
 
 // the preset the settings are, or GRAPHICS_PRESET_CUSTOM. Texture Filtering's
 // 16 where the card's most is 16 counts as its most
-int32 GetGraphicsPreset() {
+int32 CMenuManager::GetGraphicsPreset() {
   const CMenuManager &Menu = FrontEndMenuManager;
   for (int32 i = 0; i < NUM_GRAPHICS_PRESETS; i++) {
     const GraphicsPresetValues &p = GraphicsPresets[i];
@@ -1060,12 +1045,12 @@ int32 GetGraphicsPreset() {
 
 // the row's choice not applied yet (left and right; Enter or a click applies
 // it, as Anti Aliasing's), or -1
-int32 GraphicsPresetShown = -1;
+int32 CMenuManager::ms_nGraphicsPresetShown = -1;
 
 // every row of the preset's but Anti Aliasing, which the row applies with
 // the device (ProcessPCMenuOptions), and Mip Mapping, which only the start-up
 // menu changes, as its row (every preset has it on)
-static void ApplyGraphicsPresetRows(int32 Preset) {
+void CMenuManager::ApplyGraphicsPresetRows(int32 Preset) {
   CMenuManager &Menu = FrontEndMenuManager;
   const GraphicsPresetValues &p = GraphicsPresets[Preset];
   SetShadowQuality(p.Shadow);
@@ -1088,14 +1073,14 @@ static void ApplyGraphicsPresetRows(int32 Preset) {
 }
 
 // the preset's Anti Aliasing, as the row's entry (the level, with FXAA's bit)
-static int32 GraphicsPresetAntiAliasing(int32 Preset) {
+int32 CMenuManager::GraphicsPresetAntiAliasing(int32 Preset) {
   return GraphicsPresets[Preset].AntiAliasing |
          (GraphicsPresets[Preset].Fxaa ? ANTIALIASING_FXAA_LEVEL : 0);
 }
 
 // the row's text (Frontend.cpp's DrawStandardMenus): the display's number and
 // name, at most MaxLength characters
-const char *GetMenuDisplayText() {
+const char *CMenuManager::GetMenuDisplayText() {
   static char Text[64];
   const int32 MaxLength = 26;
   MenuGetDisplayName(GetMenuDisplay(), Text, sizeof(Text));
@@ -1117,18 +1102,18 @@ const char *GetMenuDisplayText() {
 // SmoothGradients, #5664), 0 off, anything else on; a sa.ini without it gets
 // "1" written (the Medium preset's too: #6026's one exception to PC's look, the
 // user's choice), so the choice is there to find
-static int8 ChosenSmoothGradients = -1; // sa.ini's, read once
+int8 CMenuManager::ms_nChosenSmoothGradients = -1; // sa.ini's, read once
 
-bool8 GetSmoothGradients() {
-  if (ChosenSmoothGradients < 0) {
+bool CMenuManager::GetSmoothGradients() {
+  if (ms_nChosenSmoothGradients < 0) {
     int32 value;
-    ChosenSmoothGradients = 1;
+    ms_nChosenSmoothGradients = 1;
     if (!ReadRegistryNumber("SmoothGradients", &value))
       WriteRegistryString("SmoothGradients", "1");
     else if (value == 0)
-      ChosenSmoothGradients = 0;
+      ms_nChosenSmoothGradients = 0;
   }
-  return ChosenSmoothGradients != 0;
+  return ms_nChosenSmoothGradients != 0;
 }
 
 // for the renderers, in C (RenderWare's D3D9 driver): Smooth Gradients' row, or
@@ -1138,12 +1123,12 @@ extern "C" int PortSmoothGradients(void) {
   const char *test = psGetEnvironment("GTASA_PORT_SMOOTH_GRADIENTS");
   if (test && *test)
     return atoi(test) != 0;
-  return GetSmoothGradients() != 0;
+  return CMenuManager::GetSmoothGradients() != 0;
 }
 
 // the row's toggle, and Display Setup's Restore Defaults (on)
-static void SetSmoothGradients(bool8 on) {
-  ChosenSmoothGradients = on ? 1 : 0;
+void CMenuManager::SetSmoothGradients(bool on) {
+  ms_nChosenSmoothGradients = on ? 1 : 0;
   WriteRegistryString("SmoothGradients", on ? "1" : "0");
 }
 
@@ -1156,24 +1141,24 @@ static void SetSmoothGradients(bool8 on) {
 // change shows at once; the time cycle's tables are read again here. Kept in
 // sa.ini ([Display] PS2Visuals), 1 on, anything else or none off; a sa.ini
 // without it gets "0" written
-static int8 ChosenPS2Visuals = -1; // sa.ini's, read once
+int8 CMenuManager::ms_nChosenPS2Visuals = -1; // sa.ini's, read once
 
-bool8 GetPS2Visuals() {
-  if (ChosenPS2Visuals < 0) {
+bool CMenuManager::GetPS2Visuals() {
+  if (ms_nChosenPS2Visuals < 0) {
     int32 value;
-    ChosenPS2Visuals = 0;
+    ms_nChosenPS2Visuals = 0;
     if (!ReadRegistryNumber("PS2Visuals", &value))
       WriteRegistryString("PS2Visuals", "0");
     else if (value == 1)
-      ChosenPS2Visuals = 1;
+      ms_nChosenPS2Visuals = 1;
   }
-  return ChosenPS2Visuals != 0;
+  return ms_nChosenPS2Visuals != 0;
 }
 
 // the row's toggle, and Graphics' defaults (off)
-void SetPS2Visuals(bool8 on) {
-  bool8 was = GetPS2Visuals();
-  ChosenPS2Visuals = on ? 1 : 0;
+void CMenuManager::SetPS2Visuals(bool on) {
+  bool was = GetPS2Visuals();
+  ms_nChosenPS2Visuals = on ? 1 : 0;
   WriteRegistryString("PS2Visuals", on ? "1" : "0");
   if (was != (on != 0))
     CTimeCycle::LoadColourTables(); // timecycp.dat's colours, or timecyc.dat's
@@ -1189,24 +1174,24 @@ void SetPS2Visuals(bool8 on) {
 // PC's texture as before. Read where each is drawn, so a change shows at once;
 // turning it off frees what it made. Kept in sa.ini ([Display] VectorArt), 0
 // off, anything else or none on; a sa.ini without it gets "1" written
-static int8 ChosenVectorArt = -1; // sa.ini's, read once
+int8 CMenuManager::ms_nChosenVectorArt = -1; // sa.ini's, read once
 
-bool8 GetVectorArt() {
-  if (ChosenVectorArt < 0) {
+bool CMenuManager::GetVectorArt() {
+  if (ms_nChosenVectorArt < 0) {
     int32 value;
-    ChosenVectorArt = 1;
+    ms_nChosenVectorArt = 1;
     if (!ReadRegistryNumber("VectorArt", &value))
       WriteRegistryString("VectorArt", "1");
     else if (value == 0)
-      ChosenVectorArt = 0;
+      ms_nChosenVectorArt = 0;
   }
-  return ChosenVectorArt != 0;
+  return ms_nChosenVectorArt != 0;
 }
 
 // the row's toggle, and Graphics' defaults (on)
-void SetVectorArt(bool8 on) {
-  bool8 was = GetVectorArt();
-  ChosenVectorArt = on ? 1 : 0;
+void CMenuManager::SetVectorArt(bool on) {
+  bool was = GetVectorArt();
+  ms_nChosenVectorArt = on ? 1 : 0;
   WriteRegistryString("VectorArt", on ? "1" : "0");
   if (was && !on)
     CVectorArt::Shutdown(); // the worker stopped, the rasters freed
@@ -1226,54 +1211,54 @@ void SetVectorArt(bool8 on) {
 #define HUD_SCALE_LOWEST 50
 #define HUD_SCALE_HIGHEST 150
 #define HUD_SCALE_STEP 10
-static int32 ClampHudScale(int32 percent) {
+int32 CMenuManager::ClampHudScale(int32 percent) {
   return percent < HUD_SCALE_LOWEST    ? HUD_SCALE_LOWEST
          : percent > HUD_SCALE_HIGHEST ? HUD_SCALE_HIGHEST
                                        : percent;
 }
-static int8 ChosenHudAspect = -1; // sa.ini's, read once
-static int16 ChosenHudScale = -1;
+int8 CMenuManager::ms_nChosenHudAspect = -1; // sa.ini's, read once
+int16 CMenuManager::ms_nChosenHudScale = -1;
 
-bool8 GetHudWidescreen() {
-  if (ChosenHudAspect < 0) {
+bool CMenuManager::GetHudWidescreen() {
+  if (ms_nChosenHudAspect < 0) {
     int32 value;
-    ChosenHudAspect = 0;
+    ms_nChosenHudAspect = 0;
     if (!ReadRegistryNumber("HudAspect", &value))
       WriteRegistryString("HudAspect", "0");
     else if (value == 1)
-      ChosenHudAspect = 1;
+      ms_nChosenHudAspect = 1;
   }
-  return ChosenHudAspect != 0;
+  return ms_nChosenHudAspect != 0;
 }
 
-static void SetHudWidescreen(bool8 on) {
-  ChosenHudAspect = on ? 1 : 0;
+void CMenuManager::SetHudWidescreen(bool on) {
+  ms_nChosenHudAspect = on ? 1 : 0;
   WriteRegistryString("HudAspect", on ? "1" : "0");
 }
 
-int32 GetHudScalePercent() {
-  if (ChosenHudScale < 0) {
+int32 CMenuManager::GetHudScalePercent() {
+  if (ms_nChosenHudScale < 0) {
     int32 value;
-    ChosenHudScale = 100;
+    ms_nChosenHudScale = 100;
     if (!ReadRegistryNumber("HudScale", &value))
       WriteRegistryString("HudScale", "100");
     else
-      ChosenHudScale = (int16)ClampHudScale(value);
+      ms_nChosenHudScale = (int16)ClampHudScale(value);
   }
-  return ChosenHudScale;
+  return ms_nChosenHudScale;
 }
 
-static void SetHudScalePercent(int32 percent) {
+void CMenuManager::SetHudScalePercent(int32 percent) {
   char text[8];
-  ChosenHudScale = (int16)ClampHudScale(percent);
-  sprintf(text, "%d", (int)ChosenHudScale);
+  ms_nChosenHudScale = (int16)ClampHudScale(percent);
+  sprintf(text, "%d", (int)ms_nChosenHudScale);
   WriteRegistryString("HudScale", text);
 }
 
 // HUD Scale's row: a step of 10 left or right (Enter steps right), from the
 // step below or above an off-step value, round from the highest to the lowest
 // and back
-static void ChangeHudScale(int8 direction) {
+void CMenuManager::ChangeHudScale(int8 direction) {
   int32 percent = GetHudScalePercent();
   if (direction > 0)
     percent = percent >= HUD_SCALE_HIGHEST
@@ -1305,32 +1290,32 @@ static void ChangeHudScale(int8 direction) {
 #define RENDER_SCALE_LOWEST 0.5f
 #define RENDER_SCALE_HIGHEST 4.0f
 #define RENDER_SCALE_STEP 0.25f
-static float ChosenRenderScale = -1.0f; // sa.ini's, read once
+float CMenuManager::ms_fChosenRenderScale = -1.0f; // sa.ini's, read once
 
-static float ClampRenderScale(float scale) {
+float CMenuManager::ClampRenderScale(float scale) {
   // NaN too
   return !(scale >= RENDER_SCALE_LOWEST) ? RENDER_SCALE_LOWEST
          : scale > RENDER_SCALE_HIGHEST  ? RENDER_SCALE_HIGHEST
                                          : scale;
 }
 
-static void SetRenderScale(float scale) {
+void CMenuManager::SetRenderScale(float scale) {
   char text[16];
-  ChosenRenderScale = ClampRenderScale(scale);
-  sprintf(text, "%.2f", ChosenRenderScale);
+  ms_fChosenRenderScale = ClampRenderScale(scale);
+  sprintf(text, "%.2f", ms_fChosenRenderScale);
   WriteRegistryString("RenderScale", text);
 }
 
-float GetRenderScale() {
-  if (ChosenRenderScale < 0.0f) {
+float CMenuManager::GetRenderScale() {
+  if (ms_fChosenRenderScale < 0.0f) {
     char Value[32];
     memset(Value, 0, sizeof(Value));
     if (!ReadRegistryText("RenderScale", Value, sizeof(Value) - 1))
       SetRenderScale(1.0f);
     else
-      ChosenRenderScale = ClampRenderScale((float)atof(Value));
+      ms_fChosenRenderScale = ClampRenderScale((float)atof(Value));
   }
-  return ChosenRenderScale;
+  return ms_fChosenRenderScale;
 }
 
 // for the renderers, in C (RenderWare's D3D9 driver): the row's scale, or
@@ -1339,16 +1324,16 @@ float GetRenderScale() {
 extern "C" float PortRenderScale(void) {
   const char *test = psGetEnvironment("GTASA_PORT_RENDER_SCALE");
   if (test && *test)
-    return ClampRenderScale((float)atof(test));
-  return GetRenderScale();
+    return CMenuManager::ClampRenderScale((float)atof(test));
+  return CMenuManager::GetRenderScale();
 }
 
 // the row's: a step of 0.25 left or right (Enter steps right), from the step
 // below or above an off-step value, round from the highest to the lowest and
 // back
-static void ChangeRenderScale(int8 direction) {
+void CMenuManager::ChangeRenderScale(int8 direction) {
   const int32 steps = (int32)(GetRenderScale() / RENDER_SCALE_STEP + 0.001f);
-  const bool8 onStep = GetRenderScale() - steps * RENDER_SCALE_STEP < 0.001f;
+  const bool onStep = GetRenderScale() - steps * RENDER_SCALE_STEP < 0.001f;
   float scale;
   if (direction > 0)
     scale = GetRenderScale() >= RENDER_SCALE_HIGHEST - 0.001f
@@ -1366,10 +1351,10 @@ static void ChangeRenderScale(int8 direction) {
 // the step below or above an off-step value (sa.ini's own), round from the
 // highest to the lowest and back. Kept in sa.ini at once (CCarCtrl,
 // CPopulation), and used from the next frame
-static float StepSpawnDistance(float scale, int8 direction, float lowest,
-                               float highest, float step) {
+float CMenuManager::StepSpawnDistance(float scale, int8 direction, float lowest,
+                                      float highest, float step) {
   const int32 steps = (int32)(scale / step + 0.001f);
-  const bool8 onStep = scale - steps * step < 0.001f;
+  const bool onStep = scale - steps * step < 0.001f;
   if (direction > 0)
     return scale >= highest - 0.001f ? lowest : (steps + 1) * step;
   return scale <= lowest + 0.001f ? highest : (steps - (onStep ? 1 : 0)) * step;
@@ -1384,22 +1369,23 @@ static float StepSpawnDistance(float scale, int8 direction, float lowest,
 // PC's code. Kept in sa.ini, [Display] SubtitleSize, SubtitleColour,
 // SubtitleBackground and SubtitleOpacity, the defaults written when missing;
 // read every frame, so a change shows at once
-struct SubtitleSetting {
+struct CMenuManager::SubtitleSetting {
   const char *pName; // sa.ini's key (through the registry functions)
   int32 Lowest, Highest, Step, Default;
   int32 Chosen; // -1 until read
 };
-static SubtitleSetting SubtitleSettings[SUBTITLE_SETTING_COUNT] = {
-    {"SubtitleSize", 50, 200, 10, 100, -1},
-    {"SubtitleColour", 0, NUM_SUBTITLE_COLOURS - 1, 1, SUBTITLE_COLOUR_WHITE,
-     -1},
-    {"SubtitleBackground", 0, NUM_SUBTITLE_BACKGROUNDS - 1, 1,
-     SUBTITLE_BACKGROUND_OFF, -1},
-    {"SubtitleOpacity", 25, 100, 25, 75, -1},
+CMenuManager::SubtitleSetting
+    CMenuManager::ms_aSubtitleSettings[SUBTITLE_SETTING_COUNT] = {
+        {"SubtitleSize", 50, 200, 10, 100, -1},
+        {"SubtitleColour", 0, NUM_SUBTITLE_COLOURS - 1, 1,
+         SUBTITLE_COLOUR_WHITE, -1},
+        {"SubtitleBackground", 0, NUM_SUBTITLE_BACKGROUNDS - 1, 1,
+         SUBTITLE_BACKGROUND_OFF, -1},
+        {"SubtitleOpacity", 25, 100, 25, 75, -1},
 };
 
-int32 GetSubtitleSetting(int32 Setting) {
-  SubtitleSetting &s = SubtitleSettings[Setting];
+int32 CMenuManager::GetSubtitleSetting(int32 Setting) {
+  SubtitleSetting &s = ms_aSubtitleSettings[Setting];
   if (s.Chosen < 0) {
     int32 value;
     char text[16];
@@ -1415,8 +1401,8 @@ int32 GetSubtitleSetting(int32 Setting) {
   return s.Chosen;
 }
 
-static void SetSubtitleSetting(int32 Setting, int32 value) {
-  SubtitleSetting &s = SubtitleSettings[Setting];
+void CMenuManager::SetSubtitleSetting(int32 Setting, int32 value) {
+  SubtitleSetting &s = ms_aSubtitleSettings[Setting];
   char text[16];
   s.Chosen = value < s.Lowest    ? s.Lowest
              : value > s.Highest ? s.Highest
@@ -1428,8 +1414,8 @@ static void SetSubtitleSetting(int32 Setting, int32 value) {
 // a row's step left or right (Enter steps right), round from the highest to the
 // lowest and back; an off-step value (sa.ini's own) goes to the step below or
 // above
-static void ChangeSubtitleSetting(int32 Setting, int8 direction) {
-  const SubtitleSetting &s = SubtitleSettings[Setting];
+void CMenuManager::ChangeSubtitleSetting(int32 Setting, int8 direction) {
+  const SubtitleSetting &s = ms_aSubtitleSettings[Setting];
   int32 value = GetSubtitleSetting(Setting) - s.Lowest;
   if (direction > 0)
     value = value + s.Lowest >= s.Highest ? 0 : (value / s.Step + 1) * s.Step;
@@ -1458,7 +1444,7 @@ void SetDiscordPresence(bool8 on);
 // FXAA; m_PrefsAntiAliasing is the level
 static const struct {
   int32 Level;
-  bool8 Fxaa;
+  bool Fxaa;
   const char
       *pText; // the same in every language, so written as it is; Off is FEM_OFF
 } AntiAliasingEntries[] = {
@@ -1470,24 +1456,24 @@ static const struct {
 
 // the port's FXAA setting, read from sa.ini or written to it (render_null.cpp
 // reads it with each level)
-static bool8 GetFxaaSetting() {
+bool CMenuManager::GetFxaaSetting() {
   int32 value;
   ReadRegistryNumber("FXAA", &value); // 0 (off) if there's none
   return value != 0;
 }
 
-static void SetFxaaSetting(bool8 on) {
+void CMenuManager::SetFxaaSetting(bool on) {
   WriteRegistryString("FXAA", on ? "1" : "0");
 }
 
 // the settings in use as the menu's value: the level, with
 // ANTIALIASING_FXAA_LEVEL's bit when FXAA is on
-int32 AntiAliasingInUse() {
+int32 CMenuManager::AntiAliasingInUse() {
   return FrontEndMenuManager.m_PrefsAntiAliasing |
          (GetFxaaSetting() ? ANTIALIASING_FXAA_LEVEL : 0);
 }
 
-static bool8 AntiAliasingEntryOffered(int32 Entry) {
+bool CMenuManager::AntiAliasingEntryOffered(int32 Entry) {
   return AntiAliasingEntries[Entry].Level <= 1 ||
          AntiAliasingEntries[Entry].Level <=
              (int32)RwD3D9EngineGetMaxMultiSamplingLevels();
@@ -1496,8 +1482,8 @@ static bool8 AntiAliasingEntryOffered(int32 Entry) {
 // the entry a menu value is: its own, or for a level that has none (PC's 3, the
 // port's 16, one the device lacks since) the highest offered one below it with
 // the same FXAA
-static int32 AntiAliasingEntryOf(int32 Value) {
-  const bool8 bFxaa = (Value & ANTIALIASING_FXAA_LEVEL) != 0;
+int32 CMenuManager::AntiAliasingEntryOf(int32 Value) {
+  const bool bFxaa = (Value & ANTIALIASING_FXAA_LEVEL) != 0;
   const int32 Level = Value & ~ANTIALIASING_FXAA_LEVEL;
   int32 Best = bFxaa ? 1 : 0;
   for (int32 i = 0; i < NUM_ANTIALIASING_ENTRIES; i++) {
@@ -1513,7 +1499,7 @@ static int32 AntiAliasingEntryOf(int32 Value) {
 
 // the next entry (step 1) or the one before (-1), wrapping, past the ones the
 // device doesn't have
-static void ChangeAntiAliasingLevel(int32 step) {
+void CMenuManager::ChangeAntiAliasingLevel(int32 step) {
   int32 Entry =
       AntiAliasingEntryOf(FrontEndMenuManager.m_PrefsAntiAliasingDisp);
   do
@@ -1527,7 +1513,7 @@ static void ChangeAntiAliasingLevel(int32 step) {
 
 // the row's text (Frontend.cpp's DrawStandardMenus): the entry's, NULL for Off
 // (FEM_OFF)
-const char *GetAntiAliasingText(int32 Value) {
+const char *CMenuManager::GetAntiAliasingText(int32 Value) {
   return AntiAliasingEntries[AntiAliasingEntryOf(Value)].pText;
 }
 
@@ -1592,7 +1578,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen) {
     m_PrefsShowSubtitles = false; // PC's Display Setup default (Interface's row
                                   // before the Subtitles page)
     for (int32 i = 0; i < SUBTITLE_SETTING_COUNT; i++)
-      SetSubtitleSetting(i, SubtitleSettings[i].Default);
+      SetSubtitleSetting(i, ms_aSubtitleSettings[i].Default);
     break;
   case SCR_DISPLAY_HUD:
     m_PrefsDisplayHud = true; // HUD Mode, Radar Mode and Legend (Interface's
@@ -1695,17 +1681,17 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     break;
   case MENUOPT_GRAPHICS_PRESET: // #6026: left and right choose, Enter applies
     if (!EnterMenuOption) {
-      int32 Shown =
-          GraphicsPresetShown >= 0 ? GraphicsPresetShown : GetGraphicsPreset();
+      int32 Shown = ms_nGraphicsPresetShown >= 0 ? ms_nGraphicsPresetShown
+                                                 : GetGraphicsPreset();
       if (Shown == GRAPHICS_PRESET_CUSTOM) // from Custom: Medium's either side
         Shown = LeftRight < 0 ? GRAPHICS_PRESET_MEDIUM + 1
                               : GRAPHICS_PRESET_MEDIUM - 1;
-      GraphicsPresetShown =
+      ms_nGraphicsPresetShown =
           (Shown + (LeftRight < 0 ? -1 : 1) + NUM_GRAPHICS_PRESETS) %
           NUM_GRAPHICS_PRESETS;
-    } else if (GraphicsPresetShown >= 0) {
-      const int32 Preset = GraphicsPresetShown;
-      GraphicsPresetShown = -1;
+    } else if (ms_nGraphicsPresetShown >= 0) {
+      const int32 Preset = ms_nGraphicsPresetShown;
+      ms_nGraphicsPresetShown = -1;
       ApplyGraphicsPresetRows(Preset);
       if (GraphicsPresetAntiAliasing(Preset) != AntiAliasingInUse()) {
         // as the Anti Aliasing row's Enter: FXAA first, as the renderers read
@@ -1889,7 +1875,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
   // Joypad Settings' Stick Sensitivity (#5954): the player shown's, kept at
   // once
   case MENUOPT_STICK_SENSITIVITY: {
-    Int32 &Sensitivity = CPlayerPads::PlayerOneStickSensitivity;
+    int32 &Sensitivity = CPlayerPads::PlayerOneStickSensitivity;
     Sensitivity +=
         LeftRight < 0 ? -STICK_SENSITIVITY_STEP : STICK_SENSITIVITY_STEP;
     if (Sensitivity < STICK_SENSITIVITY_LOWEST)
@@ -2184,7 +2170,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
 // GXT is there, else English (PC's US exe: Spanish for a Spanish user, else
 // English). sa.ini's saved language, read after this, wins as gta_sa.set's did
 // on PC.
-static bool8 LanguageTextExists(int32 Language) {
+bool CMenuManager::LanguageTextExists(int32 Language) {
   static const char *const Filenames[] = {
       "AMERICAN.GXT", "FRENCH.GXT", "GERMAN.GXT", "ITALIAN.GXT", "SPANISH.GXT"};
 
@@ -2197,7 +2183,7 @@ static bool8 LanguageTextExists(int32 Language) {
   return true;
 }
 
-void InitialiseLanguages(int32 SystemLanguage) {
+void CMenuManager::InitialiseLanguages(int32 SystemLanguage) {
   static const char *const Keys[] = {"FEL_ENG", "FEL_FRE", "FEL_GER", "FEL_ITA",
                                      "FEL_SPA"};
   sMenuEntry *pEntries = aScreens[SCR_LANGUAGE].m_aEntries;
@@ -4128,7 +4114,7 @@ int32 CMenuManager::GetSaveListLength() {
   return CurrentScreen == SCR_SAVEGAMELIST ? Saves + 1 : Saves;
 }
 
-int32 CMenuManager::GetSaveListRowSlot(Int32 Row) {
+int32 CMenuManager::GetSaveListRowSlot(int32 Row) {
   if (!IsSaveListScreen(CurrentScreen) || Row < 1 || Row > SAVE_LIST_ROWS)
     return SAVE_LIST_NONE;
   int32 Entry = m_nSaveListTop + Row - 1;
@@ -4152,7 +4138,7 @@ void CMenuManager::UpdateSaveListRows() {
 
   uint8 RowAction = CurrentScreen == SCR_SAVEGAMELIST ? MENUOPT_SELECTSAVESLOT
                                                       : MENUOPT_SELECTGAMESLOT;
-  for (Int32 Row = 1; Row <= SAVE_LIST_ROWS && Row < NUM_MENU_ENTRIES; Row++) {
+  for (int32 Row = 1; Row <= SAVE_LIST_ROWS && Row < NUM_MENU_ENTRIES; Row++) {
     sMenuEntry &Entry = aScreens[CurrentScreen].m_aEntries[Row];
     if (Entry.m_nTextType < TI_SLOT1 || Entry.m_nTextType > TI_SLOT8)
       continue;
@@ -4174,7 +4160,7 @@ void CMenuManager::SaveListUserInput(bool8 *pGoDownMenu, bool8 *pGoUpMenu) {
 
   int32 Length = GetSaveListLength();
   int32 MaxTop = Length > SAVE_LIST_ROWS ? Length - SAVE_LIST_ROWS : 0;
-  bool8 bOnRow =
+  bool bOnRow =
       CurrentOption >= 1 && CurrentOption <= SAVE_LIST_ROWS &&
       aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType >=
           TI_SLOT1 &&

@@ -745,7 +745,7 @@ void CVectorArt::Shutdown() {
 
 RwRaster *CVectorArt::MapTile(int32 x, int32 y, float Pixels, float *pU0,
                               float *pV0, float *pU1, float *pV1) {
-  if (!GetVectorArt() || x < 0 || x >= RADAR_NUM_TILES || y < 0 ||
+  if (!CMenuManager::GetVectorArt() || x < 0 || x >= RADAR_NUM_TILES || y < 0 ||
       y >= RADAR_NUM_TILES)
     return nullptr;
   if (!Map.Started)
@@ -800,7 +800,7 @@ RwRaster *CVectorArt::MapTile(int32 x, int32 y, float Pixels, float *pU0,
 }
 
 RwRaster *CVectorArt::WholeMap() {
-  if (!GetVectorArt())
+  if (!CMenuManager::GetVectorArt())
     return nullptr;
   if (!Map.Started)
     MapStart();
@@ -812,7 +812,7 @@ RwRaster *CVectorArt::SpriteRaster(RwTexture *pTexture) {
   if (!pTexture)
     return nullptr;
   RwRaster *pOwn = RwTextureGetRaster(pTexture);
-  if (!GetVectorArt())
+  if (!CMenuManager::GetVectorArt())
     return pOwn;
   if (!Icons.Built)
     IconsBuild();
