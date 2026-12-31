@@ -29,13 +29,16 @@ class CVehicle;
 // CStoredCar's iFrontX/Y/Z: the forward vector in hundredths
 #define STOREDCAR_FRONT_SCALE 100.0f // real name unknown
 
-// the garages' and the safe houses' array sizes: 50 garages, 20 safe houses
-// (the hideouts and the impounds, by FindSafeHouseIndexForGarageType) of 4
-// stored cars, of which an impound uses 3 and the first hideout 2, the 4
+// the garages' and the safe houses' array sizes: 50 garages (#6065: PC's 50
+// are NUM_GARAGES_SAVED, the garages PC's save form holds; the data's past
+// them are saved in the record at the save's end, docs/saves.md), 20 safe
+// houses (the hideouts and the impounds, by FindSafeHouseIndexForGarageType) of
+// 4 stored cars, of which an impound uses 3 and the first hideout 2, the 4
 // collected car types, a garage's name (7 characters and the terminator) and
 // the message's text key. Real names unknown: Android has the literals
-#define MAX_NUM_GARAGES 50               // real name unknown
-#define NUM_SAFEHOUSES 20                // real name unknown
+#define MAX_NUM_GARAGES 256  // real name unknown
+#define NUM_GARAGES_SAVED 50 // real name unknown: PC's MAX_NUM_GARAGES
+#define NUM_SAFEHOUSES 20    // real name unknown
 #define MAX_STORED_CARS_IN_SAFEHOUSE 4   // real name unknown
 #define MAX_STORED_CARS_IN_IMPOUND 3     // real name unknown
 #define MAX_STORED_CARS_IN_HIDEOUT_ONE 2 // real name unknown

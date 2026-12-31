@@ -133,6 +133,15 @@ public:
                           // link (int16)
     ENTRYEXIT_STACK = 14, // ENTRYEXIT: the stack when an entry of it is past
                           // PC's 400: each entry's index (int16)
+    GARAGE_EXTRA = 15,    // GARAGES: a garage past PC's 50 (CSaveGarage)
+    STUNTJUMP_EXTRA = 16, // STUNTJUMPS: a jump past PC's 256 (CStuntJump)
+    ZONE_INFO_EXTRA = 17, // ZONES: a zone info past PC's 380: the InfoLabel
+                          // of a zone it's for (8 bytes) and its CZoneInfo
+    ZONE_INFO_INDEX = 18, // ZONES: one of PC's 380 zones whose info is past
+                          // PC's 380: the info's index (int16)
+    ZONE_GANGWAR = 19,    // GANGWARS: a war over a zone or zone info past
+                          // PC's 380: its State, State2, zone info and zone
+                          // (int32s)
   };
   // #6065: the order whole entries are kept in when the record doesn't fit
   // (docs/saves.md, "The save record")

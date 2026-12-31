@@ -385,6 +385,16 @@ void CTheZones::CreateZone(Char *pNewInfoLabel, eZoneType NewZoneType,
   strncpy(TextLabel, pTextLabel, 7);
   TextLabel[7] = 0;
 
+  // a fix of PC's own (#6065, the wiki's Fixes page): PC added a zone with no
+  // test of its arrays, so a map's 381st navigation zone (or 40th map zone)
+  // wrote past them, and its info past the zone infos. One past the arrays is
+  // refused (a zone's info is never past its zone's index, so the infos can't
+  // fill first)
+  if ((NewZoneType == ZONE_MAP && TotalNumberOfMapZones >= MAX_MAP_ZONES) ||
+      (NewZoneType != ZONE_MAP &&
+       TotalNumberOfNavigationZones >= MAX_NAVIGATION_ZONES))
+    return;
+
   switch (NewZoneType) {
   case ZONE_NAVIGATION:
   case ZONE_LOCAL_NAVIGATION:

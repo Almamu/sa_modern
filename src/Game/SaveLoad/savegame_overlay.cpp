@@ -70,6 +70,7 @@
 #include "../Vehicles/train.h"
 #include "SaveTranslation.h"
 #include <string.h>
+#include <vector>
 
 // The numbers left bare in this file (#4452) are Android's literals too, each
 // with a line where it's used: the dots that end a long mission name and where
@@ -638,12 +639,30 @@ void CGangWarsSaveStructure::Construct() {
     }
   }
 
+  // #6065: a war over a zone or a zone info past PC's 380 is none in PC's
+  // form (PC's exe would read past its zones, and a war with no zone reads
+  // through a null one), and kept in the record at the save's end
+  const bool warPastPc = m_ZoneInfoToFightOver >= NUM_ZONE_INFOS_SAVED ||
+                         m_ZoneToFightOver >= NUM_NAVIGATION_ZONES_SAVED;
+  if (warPastPc) {
+    int32 kept[4] = {CGangWars::State, CGangWars::State2, m_ZoneInfoToFightOver,
+                     m_ZoneToFightOver};
+    SaveTranslation::Keep(CGenericGameStorage::BLOCK_GANGWARS,
+                          SaveExtension::ZONE_GANGWAR, 0, kept, sizeof(kept),
+                          SaveExtension::PRIORITY_CORRECTS);
+    m_State = CGangWars::GW_INACTIVE;
+    m_ZoneInfoToFightOver = -1;
+    m_ZoneToFightOver = -1;
+  }
+
   m_CoorsOfPlayerAtStartOfWar = CGangWars::CoorsOfPlayerAtStartOfWar;
   m_Gang1 = CGangWars::Gang1;
   m_Gang2 = CGangWars::Gang2;
   m_WarFerocity = CGangWars::WarFerocity;
   m_LastTimeInArea = CGangWars::LastTimeInArea;
   m_State2 = CGangWars::State2;
+  if (warPastPc)
+    m_State2 = CGangWars::GW2_INACTIVE;
   m_TimeTillNextAttack = CGangWars::TimeTillNextAttack;
   m_PointOfAttack = CGangWars::PointOfAttack;
   m_FightTimer = CGangWars::FightTimer;
@@ -678,6 +697,24 @@ void CGangWarsSaveStructure::Extract() {
     CGenericGameStorage::SetStorageFailed(true);
     return;
   }
+  // #6065: a war over a zone or zone info past PC's 380, from the record
+  int32 savedState2 = m_State2;
+  if (const SaveExtensionEntry *pKept =
+          SaveTranslation::Kept(CGenericGameStorage::BLOCK_GANGWARS,
+                                SaveExtension::ZONE_GANGWAR, 0)) {
+    int32 kept[4];
+    if (pKept->data.size() == sizeof(kept) && m_ZoneInfoToFightOver == -1 &&
+        m_ZoneToFightOver == -1) {
+      memcpy(kept, pKept->data.data(), sizeof(kept));
+      if (kept[2] >= -1 && kept[2] < CTheZones::TotalNumberOfZoneInfos &&
+          kept[3] >= -1 && kept[3] < CTheZones::TotalNumberOfNavigationZones) {
+        m_State = kept[0];
+        savedState2 = kept[1];
+        m_ZoneInfoToFightOver = kept[2];
+        m_ZoneToFightOver = kept[3];
+      }
+    }
+  }
   CGangWars::bGangWarsActive = m_bGangWarsActive;
   CGangWars::State = m_State;
   CGangWars::TimeStarted = m_TimeStarted;
@@ -699,7 +736,7 @@ void CGangWarsSaveStructure::Extract() {
   CGangWars::Gang2 = m_Gang2;
   CGangWars::WarFerocity = m_WarFerocity;
   CGangWars::LastTimeInArea = m_LastTimeInArea;
-  CGangWars::State2 = m_State2;
+  CGangWars::State2 = savedState2;
   CGangWars::TimeTillNextAttack = m_TimeTillNextAttack;
   CGangWars::PointOfAttack = m_PointOfAttack;
   CGangWars::FightTimer = m_FightTimer;
@@ -1304,25 +1341,60 @@ bool CPools::LoadPedPool() {
 
 bool CTheZones::Save() {
   UInt16 loop;
+  // #6065: PC's 380 zones, 380 infos and 39 map zones in PC's form. The data's
+  // zones past them aren't saved (a load keeps the data's), the infos past
+  // them are, in the record at the save's end, by the name (InfoLabel) of a
+  // zone they're for (ZONE_INFO_EXTRA; after the jumps and the garages when
+  // it's short of room, as a load falls back on the data's infos for them,
+  // where a jump or a garage left out is gone), and a zone of PC's 380 whose
+  // info is
+  // past them has info 0 in PC's form and its own in the record
+  // (ZONE_INFO_INDEX)
+  uint16 savedNavigationZones =
+      MIN(TotalNumberOfNavigationZones, (UInt16)NUM_NAVIGATION_ZONES_SAVED);
+  uint16 savedZoneInfos =
+      MIN(TotalNumberOfZoneInfos, (UInt16)NUM_ZONE_INFOS_SAVED);
+  uint16 savedMapZones =
+      MIN(TotalNumberOfMapZones, (UInt16)NUM_MAP_ZONES_SAVED);
   CGenericGameStorage::SaveDataToWorkBuffer(&m_CurrLevel, sizeof(m_CurrLevel));
-  CGenericGameStorage::SaveDataToWorkBuffer(
-      &TotalNumberOfNavigationZones, sizeof(TotalNumberOfNavigationZones));
-  CGenericGameStorage::SaveDataToWorkBuffer(&TotalNumberOfZoneInfos,
-                                            sizeof(TotalNumberOfZoneInfos));
-  CGenericGameStorage::SaveDataToWorkBuffer(&TotalNumberOfMapZones,
-                                            sizeof(TotalNumberOfMapZones));
+  CGenericGameStorage::SaveDataToWorkBuffer(&savedNavigationZones,
+                                            sizeof(savedNavigationZones));
+  CGenericGameStorage::SaveDataToWorkBuffer(&savedZoneInfos,
+                                            sizeof(savedZoneInfos));
+  CGenericGameStorage::SaveDataToWorkBuffer(&savedMapZones,
+                                            sizeof(savedMapZones));
 
-  for (loop = 0; loop < TotalNumberOfNavigationZones; loop++) {
-    CGenericGameStorage::SaveDataToWorkBuffer(&NavigationZoneArray[loop],
-                                              sizeof(CZone));
+  for (loop = 0; loop < savedNavigationZones; loop++) {
+    CZone Zone = NavigationZoneArray[loop];
+    if (Zone.ZoneInfoIndex >= NUM_ZONE_INFOS_SAVED) {
+      int16 info = (int16)Zone.ZoneInfoIndex;
+      SaveTranslation::Keep(CGenericGameStorage::BLOCK_ZONES,
+                            SaveExtension::ZONE_INFO_INDEX, loop, &info,
+                            sizeof(info), SaveExtension::PRIORITY_CORRECTS);
+      Zone.ZoneInfoIndex = 0;
+    }
+    CGenericGameStorage::SaveDataToWorkBuffer(&Zone, sizeof(CZone));
   }
 
-  for (loop = 0; loop < TotalNumberOfZoneInfos; loop++) {
+  for (loop = 0; loop < savedZoneInfos; loop++) {
     CGenericGameStorage::SaveDataToWorkBuffer(&ZoneInfoArray[loop],
                                               sizeof(CZoneInfo));
   }
+  for (loop = NUM_ZONE_INFOS_SAVED; loop < TotalNumberOfZoneInfos; loop++) {
+    for (UInt16 zone = 0; zone < TotalNumberOfNavigationZones; zone++) {
+      if (NavigationZoneArray[zone].ZoneInfoIndex != loop)
+        continue;
+      uint8 kept[sizeof(UInt64) + sizeof(CZoneInfo)];
+      memcpy(kept, &NavigationZoneArray[zone].InfoLabel, sizeof(UInt64));
+      memcpy(kept + sizeof(UInt64), &ZoneInfoArray[loop], sizeof(CZoneInfo));
+      SaveTranslation::Keep(CGenericGameStorage::BLOCK_ZONES,
+                            SaveExtension::ZONE_INFO_EXTRA, loop, kept,
+                            sizeof(kept), SaveExtension::PRIORITY_MADE_AGAIN);
+      break;
+    }
+  }
 
-  for (loop = 0; loop < TotalNumberOfMapZones; loop++) {
+  for (loop = 0; loop < savedMapZones; loop++) {
     CGenericGameStorage::SaveDataToWorkBuffer(&MapZoneArray[loop],
                                               sizeof(CZone));
   }
@@ -1337,6 +1409,9 @@ bool CTheZones::Save() {
   SAVED_SIZE(TotalNumberOfNavigationZones, 2);
   SAVED_SIZE(TotalNumberOfZoneInfos, 2);
   SAVED_SIZE(TotalNumberOfMapZones, 2);
+  SAVED_SIZE(savedNavigationZones, 2);
+  SAVED_SIZE(savedZoneInfos, 2);
+  SAVED_SIZE(savedMapZones, 2);
   SAVED_SIZE(ZonesVisited, 100);
   SAVED_SIZE(ZonesRevealed, 4);
 
@@ -1345,6 +1420,17 @@ bool CTheZones::Save() {
 
 bool CTheZones::Load() {
   UInt16 loop;
+  // #6065: the data's zones, infos and map zones past PC's sizes (a map's own,
+  // which PC's form doesn't hold), kept through Init as the data has them
+  std::vector<CZone> dataNavigationZones, dataMapZones;
+  std::vector<CZoneInfo> dataZoneInfos;
+  for (int32 i = NUM_NAVIGATION_ZONES_SAVED; i < TotalNumberOfNavigationZones;
+       i++)
+    dataNavigationZones.push_back(NavigationZoneArray[i]);
+  for (int32 i = NUM_ZONE_INFOS_SAVED; i < TotalNumberOfZoneInfos; i++)
+    dataZoneInfos.push_back(ZoneInfoArray[i]);
+  for (int32 i = NUM_MAP_ZONES_SAVED; i < TotalNumberOfMapZones; i++)
+    dataMapZones.push_back(MapZoneArray[i]);
   Init();
   // A memory-safety fix of PC's own code (#4427, saveA): the three counts from
   // the save sized the loops with no test, so a broken or edited save (the
@@ -1420,6 +1506,54 @@ bool CTheZones::Load() {
   CGenericGameStorage::LoadDataFromWorkBuffer(&ZonesRevealed,
                                               sizeof(ZonesRevealed));
 
+  // #6065: the data's zones past PC's sizes, then the infos past them and the
+  // infos of PC's zones past them from the record at the save's end
+  for (size_t i = 0; i < dataNavigationZones.size(); i++)
+    NavigationZoneArray[NUM_NAVIGATION_ZONES_SAVED + i] =
+        dataNavigationZones[i];
+  if (!dataNavigationZones.empty())
+    TotalNumberOfNavigationZones =
+        (UInt16)(NUM_NAVIGATION_ZONES_SAVED + dataNavigationZones.size());
+  for (size_t i = 0; i < dataZoneInfos.size(); i++)
+    ZoneInfoArray[NUM_ZONE_INFOS_SAVED + i] = dataZoneInfos[i];
+  if (!dataZoneInfos.empty())
+    TotalNumberOfZoneInfos =
+        (UInt16)(NUM_ZONE_INFOS_SAVED + dataZoneInfos.size());
+  for (size_t i = 0; i < dataMapZones.size(); i++)
+    MapZoneArray[NUM_MAP_ZONES_SAVED + i] = dataMapZones[i];
+  if (!dataMapZones.empty())
+    TotalNumberOfMapZones = (UInt16)(NUM_MAP_ZONES_SAVED + dataMapZones.size());
+  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+    if (entry.block != CGenericGameStorage::BLOCK_ZONES)
+      continue;
+    if (entry.kind == SaveExtension::ZONE_INFO_INDEX &&
+        entry.data.size() == sizeof(int16) && entry.slot >= 0 &&
+        entry.slot < TotalNumberOfNavigationZones) {
+      int16 info;
+      memcpy(&info, entry.data.data(), sizeof(info));
+      if (info >= 0 && info < TotalNumberOfZoneInfos)
+        NavigationZoneArray[entry.slot].ZoneInfoIndex = (UInt16)info;
+    } else if (entry.kind == SaveExtension::ZONE_INFO_EXTRA &&
+               entry.data.size() == sizeof(UInt64) + sizeof(CZoneInfo)) {
+      // the info of the zone of that name, whatever its index now
+      UInt64 label;
+      memcpy(&label, entry.data.data(), sizeof(label));
+      for (loop = 0; loop < TotalNumberOfNavigationZones; loop++) {
+        if (NavigationZoneArray[loop].InfoLabel != label)
+          continue;
+        UInt16 info = NavigationZoneArray[loop].ZoneInfoIndex;
+        if (info >= NUM_ZONE_INFOS_SAVED && info < TotalNumberOfZoneInfos) {
+          memcpy((void *)&ZoneInfoArray[info],
+                 entry.data.data() + sizeof(UInt64), sizeof(CZoneInfo));
+          if (ZoneInfoArray[info].ZonePopulationType >= POPCYCLE_ZONETYPES)
+            ZoneInfoArray[info].ZonePopulationType =
+                POPCYCLE_ZONE_RESIDENTIAL_AVERAGE;
+        }
+        break;
+      }
+    }
+  }
+
   // the sizes PC's saves have (#5854)
   SAVED_SIZE(ZonesVisited, 100);
   SAVED_SIZE(ZonesRevealed, 4);
@@ -1484,7 +1618,11 @@ bool CGarages::Save() {
 
   CloseHideOutGaragesBeforeSave();
 
-  CGenericGameStorage::SaveDataToWorkBuffer(&NumGarages, sizeof(NumGarages));
+  // #6065: PC's 50 in PC's form, a garage past them in the record at the
+  // save's end (GARAGE_EXTRA)
+  uint32 savedNumGarages = MIN(NumGarages, (uint32)NUM_GARAGES_SAVED);
+  CGenericGameStorage::SaveDataToWorkBuffer(&savedNumGarages,
+                                            sizeof(savedNumGarages));
   CGenericGameStorage::SaveDataToWorkBuffer(&BombsAreFree,
                                             sizeof(BombsAreFree));
   CGenericGameStorage::SaveDataToWorkBuffer(&RespraysAreFree,
@@ -1514,11 +1652,18 @@ bool CGarages::Save() {
         (void *)&SaveGarage, 0,
         sizeof(SaveGarage)); // not PC's: no stack contents in the file (#5752)
     SaveGarage.CopyGarageIntoSaveGarage(&aGarages[Garage]);
-    CGenericGameStorage::SaveDataToWorkBuffer(&SaveGarage, sizeof(SaveGarage));
+    if (Garage < NUM_GARAGES_SAVED)
+      CGenericGameStorage::SaveDataToWorkBuffer(&SaveGarage,
+                                                sizeof(SaveGarage));
+    else
+      SaveTranslation::Keep(CGenericGameStorage::BLOCK_GARAGES,
+                            SaveExtension::GARAGE_EXTRA, Garage, &SaveGarage,
+                            sizeof(SaveGarage), SaveExtension::PRIORITY_HARD);
   }
 
   // the sizes PC's saves have (#5854)
   SAVED_SIZE(NumGarages, 4);
+  SAVED_SIZE(savedNumGarages, 4);
   SAVED_SIZE(BombsAreFree, 1);
   SAVED_SIZE(RespraysAreFree, 1);
   SAVED_SIZE(NoResprays, 1);
@@ -1541,18 +1686,24 @@ bool CGarages::Load() {
   // A memory-safety fix of PC's own code (#4427, saveA): NumGarages from the
   // save sized the loop with no test, so a broken or edited save (the checksum
   // is a plain sum) wrote past aGarages. A count past the array fails the load,
-  // as a read error does; PC's own saves never have one
-  {
-    uint32 SavedNumGarages;
-    SAVED_SIZE(SavedNumGarages, 4); // the size PC's saves have (#5854)
-    CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNumGarages,
-                                                sizeof(SavedNumGarages));
-    if (SavedNumGarages > MAX_NUM_GARAGES) {
-      CGenericGameStorage::SetStorageFailed(true);
-      return false;
-    }
-    NumGarages = SavedNumGarages;
+  // as a read error does; PC's own saves never have one.
+  //
+  // #6065: and NumGarages stays the data's (the .ipl files' grge lines, which
+  // the game read at its start), where PC took the save's: the save's garages
+  // past the data's are passed over, and the data's past the save's (a map's
+  // own, with a save made without it) keep the data's state
+  uint32 SavedNumGarages;
+  SAVED_SIZE(SavedNumGarages, 4); // the size PC's saves have (#5854)
+  CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNumGarages,
+                                              sizeof(SavedNumGarages));
+  if (SavedNumGarages > MAX_NUM_GARAGES) {
+    CGenericGameStorage::SetStorageFailed(true);
+    return false;
   }
+  // (with no garages from the data, the save's count, as PC took it: the
+  // save's round trip loads no .ipl files, SaveRoundTrip.cpp)
+  if (NumGarages == 0)
+    NumGarages = SavedNumGarages;
   CGenericGameStorage::LoadDataFromWorkBuffer(&BombsAreFree,
                                               sizeof(BombsAreFree));
   CGenericGameStorage::LoadDataFromWorkBuffer(&RespraysAreFree,
@@ -1577,10 +1728,32 @@ bool CGarages::Load() {
     }
   }
 
-  for (Garage = 0; (UInt32)Garage < NumGarages; Garage++) {
+  for (Garage = 0; (UInt32)Garage < SavedNumGarages; Garage++) {
     CGenericGameStorage::LoadDataFromWorkBuffer(&SaveGarage,
                                                 sizeof(SaveGarage));
-    SaveGarage.CopyGarageOutOfSaveGarage(&aGarages[Garage]);
+    if ((UInt32)Garage < NumGarages)
+      SaveGarage.CopyGarageOutOfSaveGarage(&aGarages[Garage]);
+  }
+  // #6065: the garages past PC's 50, from the record at the save's end, each
+  // at the data's garage of its name (its slot's, if the name is the same)
+  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+    if (entry.block != CGenericGameStorage::BLOCK_GARAGES ||
+        entry.kind != SaveExtension::GARAGE_EXTRA ||
+        entry.data.size() != sizeof(CSaveGarage))
+      continue;
+    memcpy((void *)&SaveGarage, entry.data.data(), sizeof(CSaveGarage));
+    SaveGarage.Name[GARAGE_NAME_SIZE - 1] = '\0';
+    int32 at = -1;
+    if (entry.slot >= NUM_GARAGES_SAVED && (uint32)entry.slot < NumGarages &&
+        strncmp(aGarages[entry.slot].Name, SaveGarage.Name, GARAGE_NAME_SIZE) ==
+            0)
+      at = entry.slot;
+    for (int32 index = NUM_GARAGES_SAVED; at < 0 && (uint32)index < NumGarages;
+         index++)
+      if (strncmp(aGarages[index].Name, SaveGarage.Name, GARAGE_NAME_SIZE) == 0)
+        at = index;
+    if (at >= 0)
+      SaveGarage.CopyGarageOutOfSaveGarage(&aGarages[at]);
   }
 
   MessageStartTime = MessageEndTime = 0;
@@ -3400,17 +3573,36 @@ bool CGangWars::Load() {
 }
 
 bool CStuntJumpManager::Save() {
-  CGenericGameStorage::SaveDataToWorkBuffer(&m_iNumJumps, sizeof(m_iNumJumps));
+  // #6065: the first 256 jumps (PC's NUM_STUNT_JUMPS_SAVED) in PC's form, the
+  // count theirs; a jump past them in the record at the save's end
+  // (STUNTJUMP_EXTRA). By their order, not their slots: the pool's Empty
+  // leaves its search place where it was, so a loaded game's jumps can start
+  // past slot 255
+  int32 numUsed = 0;
+  for (int32 i = 0; i < NUM_STUNT_JUMPS; i++)
+    if (!mp_poolStuntJumps->GetIsFree(i))
+      numUsed++;
+  int32 numSaved = MIN(numUsed, NUM_STUNT_JUMPS_SAVED);
+  CGenericGameStorage::SaveDataToWorkBuffer(&numSaved, sizeof(numSaved));
 
+  int32 n = 0;
   for (int32 i = 0; i < NUM_STUNT_JUMPS; i++) {
     if (!mp_poolStuntJumps->GetIsFree(i)) {
       CStuntJump *pStuntJump = mp_poolStuntJumps->GetSlot(i);
-      CGenericGameStorage::SaveDataToWorkBuffer(pStuntJump, sizeof(CStuntJump));
+      if (n < NUM_STUNT_JUMPS_SAVED)
+        CGenericGameStorage::SaveDataToWorkBuffer(pStuntJump,
+                                                  sizeof(CStuntJump));
+      else
+        SaveTranslation::Keep(CGenericGameStorage::BLOCK_STUNTJUMPS,
+                              SaveExtension::STUNTJUMP_EXTRA, n, pStuntJump,
+                              sizeof(CStuntJump), SaveExtension::PRIORITY_HARD);
+      n++;
     }
   }
 
   // the sizes PC's saves have (#5854)
   SAVED_SIZE(m_iNumJumps, 4);
+  SAVED_SIZE(numSaved, 4);
 
   return true;
 }
@@ -3438,6 +3630,19 @@ bool CStuntJumpManager::Load() {
     CGenericGameStorage::LoadDataFromWorkBuffer(pStuntJump, sizeof(CStuntJump));
   }
   m_iNumJumps = numJumps;
+  // #6065: the jumps past PC's 256, from the record at the save's end, in
+  // their order
+  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+    if (entry.block != CGenericGameStorage::BLOCK_STUNTJUMPS ||
+        entry.kind != SaveExtension::STUNTJUMP_EXTRA ||
+        entry.data.size() != sizeof(CStuntJump))
+      continue;
+    CStuntJump *pStuntJump = mp_poolStuntJumps->New();
+    if (pStuntJump == nullptr)
+      break;
+    memcpy((void *)pStuntJump, entry.data.data(), sizeof(CStuntJump));
+    m_iNumJumps++;
+  }
 
   // the sizes PC's saves have (#5854)
   SAVED_SIZE(numJumps, 4);
