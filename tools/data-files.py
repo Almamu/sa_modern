@@ -56,7 +56,8 @@ file, whose sha256 has to be the listed one.
   .github/release/data-files.txt, as DIR/data/README-data-files.txt. The texts' sources aren't copied: each language
   with a base is compiled whole into DIR/text/<language>.gxt. Prints what it copied and the commit.
 - --diff [PATH ...]: each of the checked-out commit's files (or the PATHs given) against the base's (git diff), a text
-  table against its language's base's, a binary IPL as its records (tools/binipl.py); a new file is shown whole.
+  table against its language's base's, a binary IPL as its records (tools/binipl.py), a TXD's textures and a DFF's
+  materials (tools/rwassets.py); a new file is shown whole.
 - --fixes: the fixes, the commits after the base in the checked-out history, oldest first ("<sha> <subject>"). These
   aren't fixes: the texts' bases, the "base: " commits and the commits that change no shipped file (they only remove
   files, move them unchanged, or change only the README, a manifest or a pack.ini).
@@ -75,6 +76,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import binipl  # noqa: E402
 import gxt  # noqa: E402
+import rwassets  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCES = os.path.join(ROOT, "datafiles", "sources")
@@ -481,6 +483,11 @@ def diff(paths):
                 # a binary IPL: its records (tools/binipl.py)
                 before = binipl.decode(show_blob(base, old)).splitlines(keepends=True)
                 after = binipl.decode(show_blob("HEAD", path)).splitlines(keepends=True)
+                sys.stdout.writelines(difflib.unified_diff(before, after, f"a/{old}", f"b/{path}"))
+            elif path.lower().endswith((".txd", ".dff")):
+                # a texture dictionary's textures, a model's materials (tools/rwassets.py)
+                before = rwassets.dump(show_blob(base, old)).splitlines(keepends=True)
+                after = rwassets.dump(show_blob("HEAD", path)).splitlines(keepends=True)
                 sys.stdout.writelines(difflib.unified_diff(before, after, f"a/{old}", f"b/{path}"))
             elif is_archive_entry(path):
                 print(f"{path}: binary, {len(show_blob(base, old))} bytes at its base, "
