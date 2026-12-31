@@ -862,6 +862,23 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 210,
           MENU_ALIGN_CENTRE},
      }},
+    // 57: the restart question (restart1; the user's request, 2026-12-31), in
+    // Quit Game's form (35): asked on leaving Display > Screen with Renderer or
+    // Monitor changed from the one in use (Frontend.cpp's SwitchToNewScreen).
+    // Its text is FED_RSQ before a game and FED_RSW in one, which says that
+    // what wasn't saved is lost (DrawStandardMenus). No and Back go to Display,
+    // where leaving Screen goes, with the restart notice (HELPER_RESTART); Yes
+    // quits and starts the game again
+    {"FED_SCN",
+     SCR_DISPLAY,
+     0, // Display's Screen row, in both menu styles
+     {
+         {MENU_SUBTITLE, "FED_RSW", TI_STRING, 0, 0, 0, 0},
+         {MENUOPT_NOSELECTED, "FEM_NO", TI_ENTER, SCR_DISPLAY, 320, 215,
+          MENU_ALIGN_CENTRE},
+         {MENUOPT_RESTART_GAME, "FEM_YES", TI_ENTER, SCR_DISPLAY, 320, 240,
+          MENU_ALIGN_CENTRE},
+     }},
 };
 
 // the table in use (#5680): PC's until the menu style is read
