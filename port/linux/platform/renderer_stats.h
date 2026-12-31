@@ -12,6 +12,36 @@
 extern "C" {
 #endif
 
+// stagetimes: the frame's stages the detailed overlay times, in the order the
+// table shows them (docs/settings.md's list says what each takes in). A stage
+// can be entered more than once a frame (the peds drawn among the buildings):
+// its time is every stretch of the frame spent in it
+// NOLINTNEXTLINE(modernize-use-using)
+typedef enum PortRenderStage {
+  PORT_STAGE_UPDATE,        // the game's update and the render lists
+  PORT_STAGE_SHADOW_MAP,    // Shadow Quality High's map, every cascade
+  PORT_STAGE_SKY,           // the clear, the sky's polygons and the clouds
+  PORT_STAGE_WORLD,         // the roads, buildings, objects, plants, mirrors
+  PORT_STAGE_LODS,          // the far LOD models
+  PORT_STAGE_PEDS_VEHICLES, // the peds and vehicles, with their shine
+  PORT_STAGE_ALPHA,         // the sorted see-through list, the alpha edges and
+                            // PS2 Visuals' faint alpha entities
+  PORT_STAGE_WATER,
+  PORT_STAGE_SHADOWS, // the stored, static and stencil shadows
+  PORT_STAGE_EFFECTS, // the effects, particles, coronas, rain
+  PORT_STAGE_POST,    // the motion and speed blur, CPostEffects (the
+                      // colour filter, radiosity...), Render Scale's filter
+  PORT_STAGE_HUD,     // the HUD, the menus, the fade and other 2D
+  PORT_STAGE_OVERLAY, // the performance overlay itself
+  PORT_STAGE_PRESENT, // the screen's last pass (the gamma ramp, FXAA,
+                      // Smooth Gradients), the swap, the frame limit's wait
+  PORT_NUM_STAGES
+} PortRenderStage;
+
+// the most stage marks a frame the renderers time on the GPU (the frame's
+// start and end are two more); the game keeps its marks below it
+#define PORT_STAGE_MARKS 512
+
 // a C struct: D3D9's driver (d3d9device.c, a C unit of the Windows exes)
 // includes it too
 // NOLINTNEXTLINE(modernize-use-using)
@@ -36,11 +66,24 @@ typedef struct PortRendererStats {
   // (gpuShadowFrames: the frames with them timed)
   unsigned gpuFrames, gpuShadowFrames;
   unsigned long long gpuFrameNs, gpuShadowNs;
+  // stagetimes: each stage's time on the render queue's thread (its time in
+  // the stage, less its sleeps; with hasRenderThread) and on the GPU, totals
+  // since the start; gpuStageFrames: the frames whose stages the GPU timed (0:
+  // it can't, or none yet)
+  unsigned gpuStageFrames;
+  unsigned long long renderStageNs[PORT_NUM_STAGES];
+  unsigned long long gpuStageNs[PORT_NUM_STAGES];
 } PortRendererStats;
 
 void PortRendererGetStats(PortRendererStats *stats);
-// whether the overlay is shown: the GPU's timestamps are written only then
+// whether the overlay is shown: the GPU's timestamps are written only then.
+// 2 (stagetimes): and the stages are timed (the detailed overlay, or the
+// bench's hook), PortRendererStageMark's marks written
 void PortRendererStatsWanted(int wanted);
+// stagetimes: the main thread enters a stage (a PortRenderStage), the
+// renderer's mark for it queued; only while the stages are wanted. Returns the
+// draws so far (PortRendererStats' draws), for the stage's count
+unsigned long long PortRendererStageMark(int stage);
 // the GPU's memory in use and its total (the budget the driver gives, else
 // its size), in bytes; 0 for what the renderer can't tell. Asked at most a
 // few times a second: it never waits on the GPU

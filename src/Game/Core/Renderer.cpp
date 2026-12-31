@@ -39,6 +39,7 @@
 #include "Game.h"
 #include "General.h"
 #include "ModelIds.h"
+#include "PerfOverlay.h" // stagetimes: the render stages
 #include "Physical.h"
 #include "PtrList.h"
 #include "Sector.h"
@@ -1143,6 +1144,9 @@ bool CRenderer::RenderWithPS2AlphaTest(CEntity *pEntity, uint32 alphaRef) {
   if (!DrawsPS2AlphaTest(pEntity, alphaRef))
     return false;
 
+  // not PC's (stagetimes): the detailed overlay's render stages, both passes
+  // the see-through stage's
+  CPerfOverlay::SetEntityStage(PORT_STAGE_ALPHA);
   ms_bDrawingPS2AlphaTest = true;
   ms_nPS2AlphaFaintRef = alphaRef;
   RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, PS2_ALPHA_DEPTH_REF);
@@ -1570,6 +1574,11 @@ void CRenderer::RenderEverythingBarRoads() {
       }
     }
 
+    // not PC's (stagetimes): the detailed overlay's render stages, a ped drawn
+    // here (an opaque one) the peds' and vehicles'
+    if (CPerfOverlay::StagesOn())
+      CPerfOverlay::SetEntityStage(CPerfOverlay::StageOfEntity(pEntity));
+
     // #5749: an entity with translucent texels draws its opaque ones here, the
     // rest in RenderAlphaEdges
     RwUInt32 alphaRef = 0; // the driver writes a RwUInt32
@@ -1592,7 +1601,9 @@ void CRenderer::RenderEverythingBarRoads() {
 
   RwUInt32 lodAlphaRef = 0; // the driver writes a RwUInt32
   RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &lodAlphaRef);
+  CPerfOverlay::SetStage(PORT_STAGE_LODS); // stagetimes
   for (int32 i = 0; i < ms_nNoOfVisibleLods; i++) {
+    CPerfOverlay::SetEntityStage(-1); // stagetimes: after a PS2 alpha one
     if (!RenderWithPS2AlphaTest(ms_aVisibleLodPtrs[i], lodAlphaRef))
       RenderOneNonRoad(ms_aVisibleLodPtrs[i]);
   }

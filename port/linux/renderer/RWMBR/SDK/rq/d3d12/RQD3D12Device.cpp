@@ -71,7 +71,8 @@ struct Frame {
   size_t chunk;
   UINT64 used;
   std::vector<DeferredBase *> deletes;
-  bool timed; // #6075: the overlay's timestamps were written in it
+  bool timed;          // #6075: the overlay's timestamps were written in it
+  RQStageFrame stages; // stagetimes: its stage marks (stageHeap's)
 };
 
 // d3d12.dll's and dxgi.dll's entries, looked up at the start
@@ -331,10 +332,102 @@ void TimerEnd(Frame &frame) {
                          (UINT64)frameIndex * 2 * sizeof(UINT64));
 }
 
+// ---- stagetimes: the detailed overlay's stages on the GPU ----
+//
+// While the stages are wanted (RQStatsStagesWanted()), a query heap of its
+// own: each frame a timestamp at the start of its command list, one at each
+// stage's mark (rqGpuMark's RQGM_Stage) and one before it's submitted
+// (RQStageFrame), resolved into the frame's slot of a read-back buffer and
+// read when the frame comes round again, after its fence, as timerHeap's are
+
+ID3D12QueryHeap *stageHeap;
+ID3D12Resource *stageReadback;
+const UINT64 *stageStamps; // stageReadback, mapped
+bool stageTried;
+
+void StageRelease() {
+  if (stageReadback)
+    stageReadback->Release();
+  if (stageHeap)
+    stageHeap->Release();
+  stageReadback = nullptr;
+  stageHeap = nullptr;
+  stageStamps = nullptr;
+}
+
+bool StageReady() {
+  if (!stageTried) {
+    stageTried = true;
+    if (!TimerReady()) // timerFrequency
+      return false;
+    D3D12_QUERY_HEAP_DESC desc = {};
+    desc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
+    desc.Count = FRAMES * RQ_STAGE_QUERIES;
+    D3D12_HEAP_PROPERTIES heap = {};
+    heap.Type = D3D12_HEAP_TYPE_READBACK;
+    D3D12_RESOURCE_DESC buffer = {};
+    buffer.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+    buffer.Width = FRAMES * RQ_STAGE_QUERIES * sizeof(UINT64);
+    buffer.Height = 1;
+    buffer.DepthOrArraySize = 1;
+    buffer.MipLevels = 1;
+    buffer.SampleDesc.Count = 1;
+    buffer.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+    void *mapped = nullptr;
+    if (FAILED(device->CreateQueryHeap(&desc, __uuidof(ID3D12QueryHeap),
+                                       (void **)&stageHeap)) ||
+        FAILED(device->CreateCommittedResource(
+            &heap, D3D12_HEAP_FLAG_NONE, &buffer,
+            D3D12_RESOURCE_STATE_COPY_DEST, nullptr, __uuidof(ID3D12Resource),
+            (void **)&stageReadback)) ||
+        FAILED(stageReadback->Map(0, nullptr, &mapped)))
+      StageRelease();
+    else
+      stageStamps = (const UINT64 *)mapped;
+  }
+  return stageHeap != nullptr;
+}
+
+UINT StageQueryBase() { return frameIndex * RQ_STAGE_QUERIES; }
+
+void StageRead(Frame &frame) {
+  if (!frame.stages.timed)
+    return;
+  RQStatsGpuStages(frame.stages,
+                   (const unsigned long long *)(stageStamps + StageQueryBase()),
+                   1e9 / (double)timerFrequency);
+  frame.stages.timed = false;
+}
+
+void StageBegin(Frame &frame) {
+  if (frame.stages.Begin(RQStatsStagesWanted() && StageReady()))
+    list->EndQuery(stageHeap, D3D12_QUERY_TYPE_TIMESTAMP, StageQueryBase());
+}
+
+void StageEnd(Frame &frame) {
+  if (!frame.stages.timed)
+    return;
+  const UINT end = (UINT)frame.stages.EndIndex();
+  list->EndQuery(stageHeap, D3D12_QUERY_TYPE_TIMESTAMP, StageQueryBase() + end);
+  list->ResolveQueryData(stageHeap, D3D12_QUERY_TYPE_TIMESTAMP,
+                         StageQueryBase(), end + 1, stageReadback,
+                         (UINT64)StageQueryBase() * sizeof(UINT64));
+}
+
+void StageMark(unsigned stage) {
+  if (!recording)
+    return;
+  const int index = frames[frameIndex].stages.Mark(stage);
+  if (index >= 0)
+    list->EndQuery(stageHeap, D3D12_QUERY_TYPE_TIMESTAMP,
+                   StageQueryBase() + (UINT)index);
+}
+
 void BeginFrame() {
   Frame &frame = frames[frameIndex];
   WaitFor(frame.fenceValue);
   TimerRead(frame); // #6075
+  StageRead(frame); // stagetimes
   RunDeletes(frame);
   frame.chunk = 0;
   frame.used = 0;
@@ -357,6 +450,7 @@ void BeginFrame() {
   InvalidateState();
   TargetChanged();
   TimerBegin(frame); // #6075
+  StageBegin(frame); // stagetimes
 }
 
 // the frame's commands closed and run; the frame's fence value signalled after
@@ -1188,6 +1282,7 @@ void SubmitAndWait() {
   RunDeletes(frames[frameIndex]);
   // #6075: its timestamps weren't resolved: the frame is timed again from here
   frames[frameIndex].timed = false;
+  frames[frameIndex].stages.timed = false; // stagetimes
   BeginFrame();
 }
 
@@ -1618,6 +1713,7 @@ void Present() {
     }
   }
   TimerEnd(frames[frameIndex]); // #6075
+  StageEnd(frames[frameIndex]); // stagetimes
   Submit();
   if (present) {
     // vsync; else Vulkan's MAILBOX where the window is composed (a flip-model
@@ -1691,6 +1787,7 @@ void RQ_Command_rqShutdown(char *&qData) {
     d12::timerReadback = nullptr;
     d12::timerHeap = nullptr;
   }
+  d12::StageRelease(); // stagetimes
   // the warm-up's states in the library before it's saved
   d12::WarmStop();
   d12::PipelineCacheSave(0, true);
@@ -1793,5 +1890,7 @@ void RQ_Command_rqDebugMarker(char *&qData) {}
 // #6075: the performance overlay's GPU mark: Direct3D 12 has no shadow map
 // yet, so only its frames are timed
 void RQ_Command_rqGpuMark(char *&qData) {
-  RQ_PopFromQueue<unsigned int>(qData);
+  const int stage = RQStageOfMark(RQ_PopFromQueue<unsigned int>(qData));
+  if (stage >= 0) // stagetimes
+    d12::StageMark((unsigned)stage);
 }

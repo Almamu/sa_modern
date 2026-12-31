@@ -71,6 +71,7 @@
 #define PortRendererGetStats GTASA_RENDER_SET_NAME(PortRendererGetStats)
 #define PortRendererStatsWanted GTASA_RENDER_SET_NAME(PortRendererStatsWanted)
 #define PortRendererGetVideoMemory GTASA_RENDER_SET_NAME(PortRendererGetVideoMemory)
+#define PortRendererStageMark GTASA_RENDER_SET_NAME(PortRendererStageMark)
 #define RenderHorizon GTASA_RENDER_SET_NAME(RenderHorizon)
 #define RpAnisotGetMaxSupportedMaxAnisotropy GTASA_RENDER_SET_NAME(RpAnisotGetMaxSupportedMaxAnisotropy)
 #define RpAnisotPluginAttach GTASA_RENDER_SET_NAME(RpAnisotPluginAttach)

@@ -631,6 +631,9 @@ void RenderScene() {
   RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
   RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
 
+  // not PC's (stagetimes): the detailed overlay's render stages
+  // (CPerfOverlay::SetStage) here and below
+  CPerfOverlay::SetStage(PORT_STAGE_SKY);
   if (CMirrors::TypeOfMirror == CMirrors::MIRTYPE_NONE) {
     CMovingThings::Render_BeforeClouds();
     CClouds::Render();
@@ -642,24 +645,30 @@ void RenderScene() {
 
   DoRWRenderHorizon();
 
+  CPerfOverlay::SetStage(PORT_STAGE_WORLD);
   CRenderer::RenderRoads();
 
   CCoronas::RenderReflections();
 
   CRenderer::RenderEverythingBarRoads();
 
+  CPerfOverlay::SetStage(PORT_STAGE_WORLD);
   g_breakMan.Render(false);
 
+  CPerfOverlay::SetStage(PORT_STAGE_ALPHA);
   CRenderer::RenderFadingInUnderwaterEntities();
 
   if (!bUnderWater) {
+    CPerfOverlay::SetStage(PORT_STAGE_WATER);
     RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
     CWaterLevel::RenderWater();
     RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
   }
 
+  CPerfOverlay::SetStage(PORT_STAGE_ALPHA);
   CRenderer::RenderFadingInEntities();
 
+  CPerfOverlay::SetStage(PORT_STAGE_SHADOWS);
   if (!CMirrors::bRenderingReflection) {
     float zFix = smallestZUnit * gBufferFixAmount;
     float clipNearOld = RwCameraGetNearClipPlane(Scene.camera);
@@ -692,6 +701,7 @@ void RenderScene() {
     RwCameraBeginUpdate(Scene.camera);
   }
 
+  CPerfOverlay::SetStage(PORT_STAGE_WORLD);
   g_breakMan.Render(true);
 
   CPlantMgr::Render();
@@ -699,21 +709,27 @@ void RenderScene() {
   RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
 
   if (CMirrors::TypeOfMirror == CMirrors::MIRTYPE_NONE) {
+    CPerfOverlay::SetStage(PORT_STAGE_SKY);
     CClouds::RenderBottomFromHeight();
+    CPerfOverlay::SetStage(PORT_STAGE_EFFECTS);
     CWeather::RenderRainStreaks();
     CCoronas::RenderSunReflection();
   }
 
   if (bUnderWater) {
+    CPerfOverlay::SetStage(PORT_STAGE_WATER);
     RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
     CWaterLevel::RenderWater();
     RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
   }
 
+  CPerfOverlay::SetStage(PORT_STAGE_SHADOWS);
   RenderStencilShadows();
 }
 
 void RenderEffects() {
+  // not PC's (stagetimes): the detailed overlay's render stages
+  CPerfOverlay::SetStage(PORT_STAGE_EFFECTS);
   CBirds::Render();
 
   CSkidmarks::Render();
@@ -724,8 +740,10 @@ void RenderEffects() {
 
   CMovingThings::Render();
 
+  CPerfOverlay::SetStage(PORT_STAGE_ALPHA);
   CVisibilityPlugins::RenderReallyDrawLastObjects();
 
+  CPerfOverlay::SetStage(PORT_STAGE_EFFECTS);
   CCoronas::Render();
 
   g_fx.Render(TheCamera.m_pRwCamera, false);
@@ -755,8 +773,10 @@ void RenderEffects() {
 
   CPointLights::RenderFogEffect();
 
+  CPerfOverlay::SetStage(PORT_STAGE_PEDS_VEHICLES);
   CRenderer::RenderFirstPersonVehicle();
 
+  CPerfOverlay::SetStage(PORT_STAGE_POST);
   CPostEffects::Render();
 }
 
@@ -1130,6 +1150,8 @@ void Idle(void *param) {
     // size, the HUD after it at the screen's (the renderers', not PC's)
     PortRenderScaleBeginScene();
 
+    // stagetimes: the clear and the sky's polygons
+    CPerfOverlay::SetStage(PORT_STAGE_SKY);
     if (CWeather::LightningFlash) {
       CTimeCycle::SetFogRed(255);
       CTimeCycle::SetFogGreen(255);
@@ -1162,6 +1184,7 @@ void Idle(void *param) {
     CRenderer::BeginFarClipBeyondFog();
     RenderScene();
 
+    CPerfOverlay::SetStage(PORT_STAGE_PEDS_VEHICLES); // stagetimes
     CVisibilityPlugins::RenderWeaponPedsForPC();
     CVisibilityPlugins::ResetWeaponPedsForPC();
     CShadowMap::EndReceivers(); // #6025
@@ -1183,8 +1206,10 @@ void Idle(void *param) {
     if (!CScreenshot::IsSceneHeld())
       PortRenderScaleEndScene();
 
+    CPerfOverlay::SetStage(PORT_STAGE_HUD); // stagetimes
     Render2dStuff();
   } else {
+    CPerfOverlay::SetStage(PORT_STAGE_HUD); // stagetimes: the menu's frame
     // F12's screenshot (#5829): with Render Scale above 1, the menu or the dark
     // screen drawn at the scene's size
     if (CScreenshot::IsSceneHeld())

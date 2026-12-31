@@ -1,6 +1,7 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "../../../../platform/renderer_stats.h" // PORT_NUM_STAGES
 #include "../../../OSWrapper/OS_BASE/OS/OSMutex.h"
 #include "../../../OSWrapper/arch64define.h"
 #include "RQEnums.h"
@@ -163,12 +164,54 @@ struct RQStats {
   alignas(8) unsigned long long gpuFrameNs = 0;
   alignas(8) unsigned long long gpuShadowNs = 0;
 
+  // stagetimes: the stages are timed too (the detailed overlay, the bench).
+  // The queue's thread's: the stage its last mark entered, when, and its
+  // sleeps' total then; each stage's time on it (less its sleeps) and on the
+  // GPU, and the frames the GPU's are of
+  bool stagesWanted = false;
+  unsigned runStage = 0;
+  unsigned long long runStageAt = 0, runIdleAt = 0;
+  alignas(8) unsigned long long renderStageNs[PORT_NUM_STAGES] = {};
+  alignas(8) unsigned long long gpuStageNs[PORT_NUM_STAGES] = {};
+  unsigned gpuStageFrames = 0;
+
   bool Wanted() { return __atomic_load_n(&wanted, __ATOMIC_RELAXED); }
+  bool StagesWanted() {
+    return __atomic_load_n(&stagesWanted, __ATOMIC_RELAXED);
+  }
   void Draw(RQDrawMode mode, unsigned int count, bool instanced);
   void PipelineLookup(bool found);
   void GpuFrame(unsigned long long frameNs);
   void GpuShadow(unsigned long long shadowNs);
+  void StageRun(unsigned stage);
 };
+
+// stagetimes: a frame's stage marks of a backend's GPU timing. The backend
+// writes a timestamp at the frame's start (stamp 0, in the stage the queue's
+// thread was in: first), one at each mark (stamp i + 1, entering stages[i])
+// and one at the frame's end (stamp count + 1); RQStatsGpuStages adds each
+// stretch to its stage. Marks past PORT_STAGE_MARKS are left out
+struct RQStageFrame {
+  bool timed = false;
+  unsigned count = 0;
+  unsigned char first = 0;
+  unsigned char stages[PORT_STAGE_MARKS] = {};
+
+  // the frame's start: whether it's timed (the stages wanted, and the
+  // backend's queries made)
+  bool Begin(bool ready);
+  // a mark's stamp index, or -1 when the frame isn't timed or has no room
+  int Mark(unsigned stage) {
+    if (!timed || count >= PORT_STAGE_MARKS)
+      return -1;
+    stages[count] = (unsigned char)stage;
+    return (int)++count;
+  }
+  int EndIndex() const { return (int)count + 1; }
+};
+
+// the queries a frame's RQStageFrame needs
+#define RQ_STAGE_QUERIES (PORT_STAGE_MARKS + 2)
 
 struct RenderQueue {
   // PC: RQC_MAX of each (was 50, Android's command count, which the stencil
@@ -316,6 +359,18 @@ inline void RQStatsGpuShadow(unsigned long long shadowNs) {
   if (renderQueue)
     renderQueue->stats.GpuShadow(shadowNs);
 }
+inline bool RQStatsStagesWanted() {
+  return renderQueue && renderQueue->stats.StagesWanted();
+}
+// stagetimes: a frame's stage times from its stamps (RQStageFrame's), in the
+// backend's ticks of nsPerTick nanoseconds; a frame with a stamp out of order
+// is left out
+void RQStatsGpuStages(const RQStageFrame &frame,
+                      const unsigned long long *stamps, double nsPerTick);
+// stagetimes: rqGpuMark's data for a stage (RQGM_Stage + its PortRenderStage)
+// on the queue's thread: its time there counted (RQStats::StageRun); the
+// stage, or -1 for the other marks
+inline int RQStageOfMark(unsigned mark);
 inline void RQStatsPipelineLookup(bool found) {
   if (renderQueue)
     renderQueue->stats.PipelineLookup(found);
@@ -336,7 +391,17 @@ extern unsigned long long rqRateSwap;
 enum RQGpuMark {
   RQGM_ShadowBegin, // a caster pass of the shadow map begins
   RQGM_ShadowEnd,   // and ends
+  RQGM_Stage = 16,  // stagetimes: and up, a stage begins (+ PortRenderStage)
 };
+
+inline int RQStageOfMark(unsigned mark) {
+  if (mark < RQGM_Stage || mark >= RQGM_Stage + PORT_NUM_STAGES)
+    return -1;
+  const unsigned stage = mark - RQGM_Stage;
+  if (renderQueue)
+    renderQueue->stats.StageRun(stage);
+  return (int)stage;
+}
 
 inline bool RQIsPowerOf2(unsigned int val) { return (val & (val - 1)) == 0; }
 

@@ -528,6 +528,102 @@ void TimerFrameEnd() {
   timerOpen = true;
 }
 
+// ---- stagetimes: the detailed overlay's stages on the GPU ----
+//
+// While the stages are wanted (RQStatsStagesWanted()), a ring of its own as
+// the frame's above: each frame a disjoint query round a timestamp at its
+// start, one at each stage's mark (rqGpuMark's RQGM_Stage) and one at its end
+// (RQStageFrame), read TIMER_FRAMES - 1 frames later without a flush, or left
+// out if the GPU hasn't got there
+
+struct StageTimerFrame {
+  ID3D11Query *disjoint;
+  ID3D11Query *stamps[RQ_STAGE_QUERIES];
+  RQStageFrame stages;
+  bool issued;
+};
+StageTimerFrame stageFrames[TIMER_FRAMES];
+unsigned stageNext;
+bool stageTried, stageOk;
+
+void StageRelease() {
+  for (StageTimerFrame &frame : stageFrames) {
+    if (frame.disjoint)
+      frame.disjoint->Release();
+    frame.disjoint = nullptr;
+    for (ID3D11Query *&query : frame.stamps) {
+      if (query)
+        query->Release();
+      query = nullptr;
+    }
+    frame.issued = false;
+    frame.stages.timed = false;
+  }
+  stageOk = false;
+}
+
+bool StageReady() {
+  if (!stageTried) {
+    stageTried = true;
+    stageOk = true;
+    D3D11_QUERY_DESC desc = {};
+    for (unsigned i = 0; i < TIMER_FRAMES && stageOk; i++) {
+      desc.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
+      stageOk = SUCCEEDED(device->CreateQuery(&desc, &stageFrames[i].disjoint));
+      desc.Query = D3D11_QUERY_TIMESTAMP;
+      for (unsigned q = 0; q < RQ_STAGE_QUERIES && stageOk; q++)
+        stageOk =
+            SUCCEEDED(device->CreateQuery(&desc, &stageFrames[i].stamps[q]));
+    }
+    if (!stageOk)
+      StageRelease();
+  }
+  return stageOk;
+}
+
+void StageRead(StageTimerFrame &frame) {
+  if (!frame.issued)
+    return;
+  frame.issued = false;
+  const UINT flags = D3D11_ASYNC_GETDATA_DONOTFLUSH;
+  D3D11_QUERY_DATA_TIMESTAMP_DISJOINT disjoint;
+  if (context->GetData(frame.disjoint, &disjoint, sizeof(disjoint), flags) !=
+          S_OK ||
+      disjoint.Disjoint || !disjoint.Frequency)
+    return;
+  unsigned long long stamps[RQ_STAGE_QUERIES];
+  const int count = frame.stages.EndIndex() + 1;
+  for (int i = 0; i < count; i++)
+    if (context->GetData(frame.stamps[i], &stamps[i], sizeof(stamps[i]),
+                         flags) != S_OK)
+      return; // not yet: dropped
+  RQStatsGpuStages(frame.stages, stamps, 1e9 / (double)disjoint.Frequency);
+}
+
+// the frame's end before the present, and the next frame's start
+void StageFrameEnd() {
+  StageTimerFrame &frame = stageFrames[stageNext];
+  if (frame.stages.timed) {
+    context->End(frame.stamps[frame.stages.EndIndex()]);
+    context->End(frame.disjoint);
+    frame.issued = true;
+    stageNext = (stageNext + 1) % TIMER_FRAMES;
+  }
+  StageTimerFrame &next = stageFrames[stageNext];
+  StageRead(next);
+  if (!next.stages.Begin(RQStatsStagesWanted() && StageReady()))
+    return;
+  context->Begin(next.disjoint);
+  context->End(next.stamps[0]);
+}
+
+void StageMark(unsigned stage) {
+  StageTimerFrame &frame = stageFrames[stageNext];
+  const int index = frame.stages.Mark(stage);
+  if (index >= 0)
+    context->End(frame.stamps[index]);
+}
+
 void Present() {
   SizeSwapChain();
   TestScreenshot();
@@ -574,6 +670,7 @@ void Present() {
     if (!vsync && tearing && !PortRendererSwapMailbox())
       flags = DXGI_PRESENT_ALLOW_TEARING;
     TimerFrameEnd(); // #6075
+    StageFrameEnd(); // stagetimes
     PortWaitNote("the GPU: IDXGISwapChain::Present");
     HRESULT result = swapChain->Present(interval, flags);
     PortWaitNote(NULL);
@@ -1078,6 +1175,7 @@ void RQ_Command_rqShutdown(char *&qData) {
         *query = nullptr;
       }
   }
+  d11::StageRelease(); // stagetimes
 }
 
 // GL's glReadPixels on the selected target: its first row is the bottom one
@@ -1157,7 +1255,9 @@ void RQ_Command_rqDebugMarker(char *&qData) {}
 // #6075: the performance overlay's GPU mark: Direct3D 11 has no shadow map
 // yet, so only its frames are timed
 void RQ_Command_rqGpuMark(char *&qData) {
-  RQ_PopFromQueue<unsigned int>(qData);
+  const int stage = RQStageOfMark(RQ_PopFromQueue<unsigned int>(qData));
+  if (stage >= 0) // stagetimes
+    d11::StageMark((unsigned)stage);
 }
 
 const char *RQGetVendor() { return "Direct3D 11"; }

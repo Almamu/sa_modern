@@ -338,6 +338,24 @@ extern "C" void PortRendererGetStats(PortRendererStats *stats) {
   stats->gpuShadowFrames =
       __atomic_load_n(&rq.gpuShadowFrames, __ATOMIC_ACQUIRE);
   stats->gpuShadowNs = __atomic_load_n(&rq.gpuShadowNs, __ATOMIC_RELAXED);
+  // stagetimes
+  stats->gpuStageFrames = __atomic_load_n(&rq.gpuStageFrames, __ATOMIC_ACQUIRE);
+  for (int i = 0; i < PORT_NUM_STAGES; i++) {
+    stats->renderStageNs[i] =
+        __atomic_load_n(&rq.renderStageNs[i], __ATOMIC_RELAXED);
+    stats->gpuStageNs[i] = __atomic_load_n(&rq.gpuStageNs[i], __ATOMIC_RELAXED);
+  }
+}
+
+// stagetimes: the stage's mark, run by the queue's thread in its place among
+// the draws (the backend's timestamp, RQStats::StageRun)
+extern "C" unsigned long long PortRendererStageMark(int stage) {
+  if (!renderQueue)
+    return 0;
+  if (renderQueue->stats.StagesWanted() && stage >= 0 &&
+      stage < PORT_NUM_STAGES)
+    QueueGpuMark((RQGpuMark)(RQGM_Stage + stage));
+  return renderQueue->stats.draws;
 }
 
 extern "C" void PortRendererGetVideoMemory(unsigned long long *used,
@@ -349,8 +367,11 @@ extern "C" void PortRendererGetVideoMemory(unsigned long long *used,
 }
 
 extern "C" void PortRendererStatsWanted(int wanted) {
-  if (renderQueue)
+  if (renderQueue) {
     __atomic_store_n(&renderQueue->stats.wanted, wanted != 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&renderQueue->stats.stagesWanted, wanted >= 2,
+                     __ATOMIC_RELAXED);
+  }
 }
 
 extern "C" void PortShadowMapBeginReceivers(RwRaster *map, const RwReal *matrix,

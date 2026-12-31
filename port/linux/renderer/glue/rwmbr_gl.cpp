@@ -572,6 +572,75 @@ void TimerAfterSwap() {
   timerOpen = true;
 }
 
+// ---- stagetimes: the detailed overlay's stages on the GPU ----
+//
+// While the stages are wanted (RQStatsStagesWanted()), a ring of its own as
+// the frame's above: each frame a timestamp after the last frame's swap, one
+// at each stage's mark (rqGpuMark's RQGM_Stage) and one before its own swap
+// (RQStageFrame), read TIMER_FRAMES - 1 frames later if the GPU has got there
+
+struct StageTimerFrame {
+  GLuint queries[RQ_STAGE_QUERIES];
+  RQStageFrame stages;
+  bool issued;
+};
+StageTimerFrame stageFrames[TIMER_FRAMES];
+unsigned stageNext;
+bool stageMade;
+
+void StageRead(StageTimerFrame &frame) {
+  if (!frame.issued)
+    return;
+  frame.issued = false;
+  const int end = frame.stages.EndIndex();
+  GLint available = 0;
+  timerGetInt(frame.queries[end], TIMER_RESULT_AVAILABLE, &available);
+  if (!available)
+    return;
+  GLuint64 stamps[RQ_STAGE_QUERIES];
+  for (int i = 0; i <= end; i++)
+    timerGet64(frame.queries[i], TIMER_RESULT, &stamps[i]);
+  if (timerDisjointExt) {
+    GLint disjoint = 0;
+    glGetIntegerv(TIMER_GPU_DISJOINT, &disjoint);
+    if (disjoint)
+      return;
+  }
+  RQStatsGpuStages(frame.stages, (const unsigned long long *)stamps, 1.0);
+}
+
+void StageBeforeSwap() {
+  StageTimerFrame &frame = stageFrames[stageNext];
+  if (!frame.stages.timed)
+    return;
+  timerCounter(frame.queries[frame.stages.EndIndex()], TIMER_TIMESTAMP);
+  frame.issued = true;
+  stageNext = (stageNext + 1) % TIMER_FRAMES;
+}
+
+void StageAfterSwap() {
+  StageTimerFrame &next = stageFrames[stageNext];
+  StageRead(next);
+  next.issued = false;
+  const bool ready = RQStatsStagesWanted() && TimerReady();
+  if (ready && !stageMade) {
+    GenQueriesFn gen = (GenQueriesFn)PortWindowGLGetProcAddress(
+        timerDisjointExt ? "glGenQueriesEXT" : "glGenQueries");
+    stageMade = gen != nullptr;
+    for (unsigned i = 0; i < TIMER_FRAMES && stageMade; i++)
+      gen(RQ_STAGE_QUERIES, stageFrames[i].queries);
+  }
+  if (next.stages.Begin(ready && stageMade))
+    timerCounter(next.queries[0], TIMER_TIMESTAMP);
+}
+
+void StageMark(unsigned stage) {
+  StageTimerFrame &frame = stageFrames[stageNext];
+  const int index = frame.stages.Mark(stage);
+  if (index >= 0)
+    timerCounter(frame.queries[index], TIMER_TIMESTAMP);
+}
+
 // ---- #6075: the GPU's memory, for the performance overlay ----
 //
 // GL is asked on its own thread, so the figures are read here at the swap, at
@@ -627,10 +696,12 @@ void VideoMemoryRead() {
 
 void Swap() {
   TimerBeforeSwap(); // #6075
+  StageBeforeSwap(); // stagetimes
   unsigned long long start = RQ_Nanoseconds();
   PortWindowSwap(PortRendererSwapVsync());
   rqRateSwap += RQ_Nanoseconds() - start;
   TimerAfterSwap();  // #6075
+  StageAfterSwap();  // stagetimes
   VideoMemoryRead(); // #6075
 }
 
@@ -646,6 +717,11 @@ void PortRendererVideoMemory(unsigned long long *used,
 // #6075: a shadow map caster pass's mark (rqGpuMark, RQES2Misc.cpp's), at most
 // TIMER_SHADOW_PASSES passes a frame
 void PortRendererGpuMark(int mark) {
+  const int stage = RQStageOfMark((unsigned)mark); // stagetimes
+  if (stage >= 0) {
+    StageMark((unsigned)stage);
+    return;
+  }
   if (!timerOpen)
     return;
   TimerFrame &frame = timerFrames[timerNext];

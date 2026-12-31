@@ -7,6 +7,7 @@
 #include <rwcore.h>
 
 class CRGBA;
+class CEntity;
 
 // Not PC's (#6075): the performance overlay, a panel of the frame's times and
 // the game's limits on the right of the screen during play (not in the menus),
@@ -21,7 +22,10 @@ class CRGBA;
 //     waits), the process's memory, the renderer's draws, triangles,
 //     instancing, shadow map and pipelines, and a second column of the pools
 //     and lists: what's used now, the most since the level was chosen, and the
-//     size, yellow from 80% and red from 95%.
+//     size, yellow from 80% and red from 95%; above them (stagetimes) the
+//     frame's render stages (PortRenderStage), each one's time on the main
+//     thread, the render queue's thread and the GPU, and its draws, over the
+//     last half second, the most expensive in yellow.
 // Kept in sa.ini ([Display] PerfOverlay), chosen by Display > Other's
 // Performance Overlay row, and cycled by [Bindings] PERF_OVERLAY's key (F9).
 // The times are CTimer's performance counter; the renderer's
@@ -96,6 +100,15 @@ struct CPerfOverlayFigures {
   const char *m_pRenderer;
 };
 
+// stagetimes: the render stages' figures, a frame's over the last half
+// second; m_bRender, m_bGpu: the render queue's thread's and the GPU's are
+// there (a renderer with that thread, one that can time the stages)
+struct CPerfOverlayStages {
+  float m_afCpuMs[PORT_NUM_STAGES], m_afRenderMs[PORT_NUM_STAGES],
+      m_afGpuMs[PORT_NUM_STAGES], m_afDraws[PORT_NUM_STAGES];
+  bool m_bRender, m_bGpu, m_bMade;
+};
+
 // the streaming's (CStreaming::GetStats, #6066): now, the count before, and
 // a second's rates between them (negative before there are two)
 struct CPerfOverlayStreaming {
@@ -123,6 +136,31 @@ public:
   static void EndShadowMap();
   static void EndMainWork();
   static void Draw();
+
+  // stagetimes: the frame enters a render stage (a PortRenderStage), while
+  // the stages are timed (the detailed overlay, or the bench's hook), else
+  // nothing but this test. SetStage's are the frame's own stages, in their
+  // order; SetEntityStage's are inside a loop of them, for an entity that's
+  // another stage's (a ped among the buildings, a vehicle in the see-through
+  // list): back to the loop's own stage (the last SetStage's) with stage -1.
+  // A frame's entity marks stop at PERF_OVERLAY_ENTITY_MARKS, but for the
+  // ones back to the loop's stage, and its entities are then the loop's
+  static bool StagesOn() { return ms_bStagesOn; }
+  static void SetStage(int32 stage) {
+    if (ms_bStagesOn)
+      EnterStage(stage, true);
+  }
+  static void SetEntityStage(int32 stage) {
+    if (ms_bStagesOn)
+      EnterEntityStage(stage);
+  }
+  // the stage of an entity of a loop: the peds' and vehicles', or the loop's
+  static int32 StageOfEntity(const CEntity *pEntity);
+  // the bench's hook (port/linux/tools/scene-hook.patch): the stages timed
+  // with the overlay off too, and the last frame's on the main thread (ms)
+  // and its draws
+  static void SetStagesWanted(bool wanted) { ms_bStagesForBench = wanted; }
+  static void GetLastFrameStages(float *cpuMs, uint32 *draws);
 
 private:
   static int8 ms_nLevel;            // sa.ini's, read once; -1 before
@@ -158,6 +196,34 @@ private:
   // the text laid out without printing it: the panels' heights are the
   // columns' own, measured first (Draw)
   static bool ms_bMeasuring;
+
+  // stagetimes: whether the stages are timed this frame, the bench's ask, the
+  // stage the frame is in, its loop's (the last SetStage's), the counter and
+  // the renderer's draws when it began, the marks made this frame (the
+  // entities'), each stage's counter cycles and draws this frame and in the
+  // last, and in the figures' window, its frames and the renderer's totals at
+  // its start
+  static bool ms_bStagesOn, ms_bStagesForBench;
+  static int32 ms_nStage, ms_nLoopStage;
+  static uint64 ms_nStageStart, ms_nStageDrawsStart;
+  static int32 ms_nEntityMarks;
+  static uint64 ms_anStageCycles[PORT_NUM_STAGES];
+  static uint64 ms_anStageDraws[PORT_NUM_STAGES];
+  static uint64 ms_anLastStageCycles[PORT_NUM_STAGES];
+  static uint64 ms_anLastStageDraws[PORT_NUM_STAGES];
+  static uint64 ms_anWindowStageCycles[PORT_NUM_STAGES];
+  static uint64 ms_anWindowStageDraws[PORT_NUM_STAGES];
+  static int32 ms_nStageWindowFrames;
+  static float ms_fStageWindowMs;
+  static PortRendererStats ms_StageWindowStats;
+  static bool ms_bStageWindowStarted;
+  static CPerfOverlayStages ms_Stages;
+
+  static void EnterStage(int32 stage, bool loop);
+  static void EnterEntityStage(int32 stage);
+  static void EndStageFrame();
+  static void MakeStageFigures();
+  static void DrawStages(float left, float right, float &y);
 
   static float CyclesToMs(uint32 cycles);
   static void StartWindow();
