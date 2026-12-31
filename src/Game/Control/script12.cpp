@@ -409,8 +409,15 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
   case COMMAND_CONTROL_MOVABLE_VEHICLE_PART:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    static_cast<CAutomobile *>(pVehicle)->UpdateMovingCollision(
-        *(float *)&ScriptParams[1]);
+    // PC took any vehicle as a CAutomobile, so on a bike, boat or train
+    // UpdateMovingCollision wrote CAutomobile's m_nSuspensionHydraulics past
+    // its end (the pool slot's spare bytes) and read its own members as
+    // m_aCarNodes' frames to move. Only a vehicle built on CAutomobile has a
+    // moving part (a dumper's, a forklift's, the Andromada's ramp...): the
+    // rest do nothing now (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
+    AsAutomobile(pVehicle)->UpdateMovingCollision(*(float *)&ScriptParams[1]);
     return 0;
   case COMMAND_WINCH_CAN_PICK_VEHICLE_UP:
     CollectParameters(2);
@@ -426,11 +433,19 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
     {
       const eDoors DoorId = (eDoors)ScriptParams[1];
       int32 PanelId = CDamageManager::GetCarNodeIndexFromDoor(DoorId);
-      if (!static_cast<CAutomobile *>(pVehicle)->IsDoorMissing(DoorId)) {
-        if (static_cast<CAutomobile *>(pVehicle)->m_aCarNodes[PanelId]) {
+      // as OPEN_CAR_DOOR: PC read a boat's or a train's own members as the
+      // door's frame in m_aCarNodes. A train's front doors open through
+      // CTrain::OpenDoor, which tests its own frame; a boat has no doors and a
+      // bike's are all missing (#6188)
+      if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN)
+        pVehicle->OpenDoor(nullptr, PanelId, DoorId, *(float *)&ScriptParams[2],
+                           true);
+      else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
+               !AsAutomobile(pVehicle)->IsDoorMissing(DoorId)) {
+        if (AsAutomobile(pVehicle)->m_aCarNodes[PanelId]) {
           float fRatio = *(float *)&ScriptParams[2];
-          static_cast<CAutomobile *>(pVehicle)->OpenDoor(nullptr, PanelId,
-                                                         DoorId, fRatio, true);
+          AsAutomobile(pVehicle)->OpenDoor(nullptr, PanelId, DoorId, fRatio,
+                                           true);
         }
       }
     }
@@ -1938,17 +1953,22 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
       const uint32 nStatus = ScriptParams[2];
       const float fAngleRatio = ScriptParams[3];
 
+      // PC took any vehicle as a CAutomobile and wrote the door's angle and
+      // status into a bike's, boat's or train's own members, where a car
+      // keeps Door[], CDamageManager and ChassisDoor, and SetDoorDamage read
+      // its frame from them: a crash or a write anywhere. Only a car, or a
+      // vehicle built on one, has these doors: the rest do nothing now (#6188)
+      if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+        return 0;
       if (iDoor < MAX_DOORS) {
         if (fAngleRatio >= 0.0f)
-          static_cast<CAutomobile *>(pVehicle)->Door[iDoor].Open(fAngleRatio);
-        static_cast<CAutomobile *>(pVehicle)->Damage.SetDoorStatus(iDoor,
-                                                                   nStatus);
-        static_cast<CAutomobile *>(pVehicle)->SetDoorDamage(iDoor, false);
+          AsAutomobile(pVehicle)->Door[iDoor].Open(fAngleRatio);
+        AsAutomobile(pVehicle)->Damage.SetDoorStatus(iDoor, nStatus);
+        AsAutomobile(pVehicle)->SetDoorDamage(iDoor, false);
       } else {
         if (fAngleRatio >= 0.0f)
-          static_cast<CAutomobile *>(pVehicle)->ChassisDoor.Open(fAngleRatio);
-        static_cast<CAutomobile *>(pVehicle)->ChassisDoor.m_nDoorState =
-            nStatus;
+          AsAutomobile(pVehicle)->ChassisDoor.Open(fAngleRatio);
+        AsAutomobile(pVehicle)->ChassisDoor.m_nDoorState = nStatus;
       }
     }
     return 0;
@@ -1957,12 +1977,18 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     {
       const eDoors iDoor = (eDoors)ScriptParams[1];
-      if (iDoor < MAX_DOORS)
+      // PC took any vehicle as a CAutomobile and read a bike's, boat's or
+      // train's own members (or the bytes past its end) as the door's angle.
+      // A vehicle not built on CAutomobile has none of its doors: it gives 0
+      // now, shut (#6188)
+      if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+        *(float *)&ScriptParams[0] = 0.0f;
+      else if (iDoor < MAX_DOORS)
         *(float *)&ScriptParams[0] =
-            static_cast<CAutomobile *>(pVehicle)->Door[iDoor].RetDoorAngle();
+            AsAutomobile(pVehicle)->Door[iDoor].RetDoorAngle();
       else
         *(float *)&ScriptParams[0] =
-            static_cast<CAutomobile *>(pVehicle)->ChassisDoor.RetDoorAngle();
+            AsAutomobile(pVehicle)->ChassisDoor.RetDoorAngle();
     }
     StoreParameters(1);
     return 0;
@@ -2536,8 +2562,14 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
   case COMMAND_GET_CAR_MOVING_COMPONENT_OFFSET: {
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    float fOffset =
-        static_cast<CAutomobile *>(pVehicle)->GetMovingCollisionOffset();
+    // PC took any vehicle as a CAutomobile and read the bytes past a bike's,
+    // boat's or train's end (the pool slot's spare bytes, left from the slot's
+    // last vehicle) as m_nSuspensionHydraulics. A vehicle not built on
+    // CAutomobile has no moving part: it gives 0 now, as a car without one
+    // does (#6188)
+    float fOffset = 0.0f;
+    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
+      fOffset = AsAutomobile(pVehicle)->GetMovingCollisionOffset();
     ScriptParams[0] = *(Int32 *)&fOffset;
     StoreParameters(1);
   }
@@ -2855,8 +2887,12 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     const eDoors iDoor = (eDoors)ScriptParams[1];
-    if (static_cast<CAutomobile *>(pVehicle)->Damage.GetDoorStatus(iDoor) !=
-        DT_DOOR_INTACT)
+    // PC took any vehicle as a CAutomobile and read a bike's, boat's or
+    // train's own members as CDamageManager's door status: a test that passed
+    // or failed at random. A vehicle not built on CAutomobile has none of its
+    // doors, so none is damaged: the test fails now (#6188)
+    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
+        AsAutomobile(pVehicle)->Damage.GetDoorStatus(iDoor) != DT_DOOR_INTACT)
       LatestCmpFlagResult = TRUE;
     else
       LatestCmpFlagResult = FALSE;

@@ -153,12 +153,18 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
   case COMMAND_SET_UPSIDEDOWN_CAR_NOT_DAMAGED:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CAutomobile and set a bit of its
+    // m_nAutomobileFlags, past the end of a bike, boat or train (the pool
+    // slot's spare bytes). Only a car, or a vehicle built on one, is damaged
+    // for lying upside down: the rest do nothing now (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
     if (ScriptParams[1])
-      static_cast<CAutomobile *>(pVehicle)
-          ->m_nAutomobileFlags.bDoesNotGetDamagedUpsideDown = true;
+      AsAutomobile(pVehicle)->m_nAutomobileFlags.bDoesNotGetDamagedUpsideDown =
+          true;
     else
-      static_cast<CAutomobile *>(pVehicle)
-          ->m_nAutomobileFlags.bDoesNotGetDamagedUpsideDown = false;
+      AsAutomobile(pVehicle)->m_nAutomobileFlags.bDoesNotGetDamagedUpsideDown =
+          false;
     return 0;
   case COMMAND_CAN_PLAYER_START_MISSION:
     CollectParameters(1);
@@ -409,8 +415,12 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     NewTraction = *(float *)&ScriptParams[1];
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
       AsAutomobile(pVehicle)->m_fExtraTractionMult = NewTraction;
-    else
-      static_cast<CBike *>(pVehicle)->m_fExtraTractionMult = NewTraction;
+    // PC took every other vehicle as a CBike, so a boat's or a train's own
+    // members (or the bytes past a train's end) were written as a bike's
+    // m_fExtraTractionMult. A boat or a train, which has no traction to scale,
+    // does nothing now (#6188)
+    else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+      AsBike(pVehicle)->m_fExtraTractionMult = NewTraction;
     return 0;
   case COMMAND_ARE_MEASUREMENTS_IN_METRES:
     if (CLocalisation::Metric())
@@ -1110,17 +1120,21 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
         if (AsBike(pVehicle)->m_nWheelStatus[ScriptParams[1]] == DT_WHEEL_BURST)
           LatestCmpFlagResult = TRUE;
       }
-    } else {
+    } else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
       if (ScriptParams[1] == SCRIPT_ANY_WHEEL) {
         for (loop = 0; loop < MAX_WHEELS; loop++) {
-          if (static_cast<CAutomobile *>(pVehicle)->Damage.GetWheelStatus(
-                  loop) == DT_WHEEL_BURST)
+          if (AsAutomobile(pVehicle)->Damage.GetWheelStatus(loop) ==
+              DT_WHEEL_BURST)
             LatestCmpFlagResult = TRUE;
         }
-      } else if (static_cast<CAutomobile *>(pVehicle)->Damage.GetWheelStatus(
+      } else if (AsAutomobile(pVehicle)->Damage.GetWheelStatus(
                      ScriptParams[1]) == DT_WHEEL_BURST)
         LatestCmpFlagResult = TRUE;
     }
+    // PC took a boat or a train as a CAutomobile too and read its own members
+    // as CDamageManager's wheels: a test that passed or failed at random. A
+    // boat or a train has no tyres, so none is burst: the test fails now
+    // (#6188)
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
   case COMMAND_INITIALISE_OBJECT_PATH:
@@ -1139,7 +1153,14 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     NewZ = *(float *)&ScriptParams[3];
     fMinHeightAboveTerrain = *(float *)&ScriptParams[4];
     fLowestFlightHeight = *(float *)&ScriptParams[5];
-    static_cast<CAutomobile *>(pVehicle)->TellHeliToGoToCoors(
+    // PC took any vehicle as a CAutomobile: on a bike, boat or train,
+    // TellHeliToGoToCoors wrote CAutomobile's ZRot and CHeli's heights past
+    // its end (the pool slot's spare bytes). Only a vehicle built on
+    // CAutomobile flies by the AutoPilot's heli missions: the rest do nothing
+    // now (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
+    AsAutomobile(pVehicle)->TellHeliToGoToCoors(
         NewX, NewY, NewZ, fMinHeightAboveTerrain, fLowestFlightHeight);
     return 0;
   case COMMAND_IS_INT_VAR_EQUAL_TO_CONSTANT:
