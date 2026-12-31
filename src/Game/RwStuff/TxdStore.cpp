@@ -278,7 +278,7 @@ void CTxdStore::CreateStandIn(int32 index) {
   TxdDef *pTxdDef = ms_pTxdPool->GetSlot(index);
 
   pTxdDef->pTxd = RwTexDictionaryCreate();
-  SetTxdParent(pTxdDef->pTxd, MissingAssetsParentTxd());
+  SetTxdParent(pTxdDef->pTxd, CMissingAssets::GetParentTxd());
   if (pTxdDef->parentId != -1)
     AddRef(pTxdDef->parentId);
 }
@@ -377,8 +377,8 @@ RwTexture *CTxdStore::TxdStoreFindCB(const char *pTexname) {
     // parent, which gives the checker. Only a TXD the streaming gave up on has
     // it, so a texture a model names that its own TXD doesn't have (1.0 has
     // such) is still not found, and untextured, as on PC
-    if (pCurrent == MissingAssetsParentTxd())
-      return MissingAssetsCheckerTexture();
+    if (pCurrent == CMissingAssets::GetParentTxd())
+      return CMissingAssets::GetCheckerTexture();
 
     RwTexture *pTexture = RwTexDictionaryFindNamedTexture(pCurrent, pTexname);
 

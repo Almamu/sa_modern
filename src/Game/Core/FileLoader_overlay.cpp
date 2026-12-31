@@ -2944,7 +2944,7 @@ void CStreaming::Init2() {
 
   // the stand-ins' textures, made now so a failure later has them (#5711,
   // #5712, MissingAssets.h)
-  MissingAssetsInit();
+  CMissingAssets::Init();
 
   // PC set ms_memoryAvailable = STREAMING_DEFAULT_MEMORY (50 MB) and
   // desiredNumVehiclesLoaded = STREAMING_DEFAULT_VEHICLES_LOADED (22) here,

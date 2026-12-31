@@ -940,7 +940,8 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     float fPower;
 
     // #6026: Reflections' Medium, PC's at Visual FX High and up
-    if (GetReflectionQuality() >= REFLECTION_QUALITY_MEDIUM)
+    if (CGraphicsQualityMgr::GetReflectionQuality() >=
+        REFLECTION_QUALITY_MEDIUM)
       bSpecMap = (passMask >> 2) & 1;
     else
       bSpecMap = (passMask & CARFX_SPECMAP_PASS_BIT) && !bNoExtraPasses;

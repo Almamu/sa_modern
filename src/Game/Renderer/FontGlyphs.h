@@ -78,6 +78,12 @@ public:
   static bool CanTrace(int32 texture);
   // CFont::Sprite's texture a face's cells are of
   static int32 TextureOf(int32 face);
+
+private:
+  // the traced cells, the base fonts and the atlas: FreeType's types and the
+  // C++ library's, which this header leaves out, so FontGlyphs.cpp defines it
+  // (#6145: were file-scope there)
+  struct Fonts;
 };
 
 // a vector glyph's key, by its code point

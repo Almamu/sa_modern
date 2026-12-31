@@ -194,11 +194,11 @@ void FxSystem_c::AddParticle(RwV3d *pos, RwV3d *vel, float timeSince,
   int32 particleChance = CGeneral::GetRandomNumberInRange(0, 100);
 
   // #6026: Particle Quality's levels in place of PC's Visual FX ones
-  if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW &&
+  if (CGraphicsQualityMgr::GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW &&
       particleChance < FX_LOW_QUALITY_SKIP_PERCENT)
     return;
 
-  if (GetParticleQuality() == PARTICLE_QUALITY_LOW &&
+  if (CGraphicsQualityMgr::GetParticleQuality() == PARTICLE_QUALITY_LOW &&
       particleChance < FX_MEDIUM_QUALITY_SKIP_PERCENT)
     return;
 
@@ -219,11 +219,11 @@ void FxSystem_c::AddParticle(RwMatrix *mat, RwV3d *vel, float timeSince,
   int32 particleChance = CGeneral::GetRandomNumberInRange(0, 100);
 
   // #6026: Particle Quality's levels in place of PC's Visual FX ones
-  if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW &&
+  if (CGraphicsQualityMgr::GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW &&
       particleChance < FX_LOW_QUALITY_SKIP_PERCENT)
     return;
 
-  if (GetParticleQuality() == PARTICLE_QUALITY_LOW &&
+  if (CGraphicsQualityMgr::GetParticleQuality() == PARTICLE_QUALITY_LOW &&
       particleChance < FX_MEDIUM_QUALITY_SKIP_PERCENT)
     return;
 

@@ -218,11 +218,11 @@ FxSystem_c *FxManager_c::CreateFxSystem(FxSystemBP_c *fxSysBPPtr,
 
   // #6026: Particle Quality's levels in place of PC's Visual FX ones (Very
   // Low PC's FX Low, Low its Medium, Medium its High and Very High)
-  if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW)
+  if (CGraphicsQualityMgr::GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW)
     fxSysPtr->SetRateMult(FX_LOW_QUALITY_RATE);
-  else if (GetParticleQuality() == PARTICLE_QUALITY_LOW)
+  else if (CGraphicsQualityMgr::GetParticleQuality() == PARTICLE_QUALITY_LOW)
     fxSysPtr->SetRateMult(FX_MEDIUM_QUALITY_RATE);
-  else if (GetParticleQuality() >= PARTICLE_QUALITY_MEDIUM)
+  else if (CGraphicsQualityMgr::GetParticleQuality() >= PARTICLE_QUALITY_MEDIUM)
     fxSysPtr->SetRateMult(1.0f);
 
   return fxSysPtr;
@@ -254,11 +254,11 @@ FxSystem_c *FxManager_c::CreateFxSystem(FxSystemBP_c *fxSysBPPtr,
 
   // #6026: Particle Quality's levels in place of PC's Visual FX ones (Very
   // Low PC's FX Low, Low its Medium, Medium its High and Very High)
-  if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW)
+  if (CGraphicsQualityMgr::GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW)
     fxSysPtr->SetRateMult(FX_LOW_QUALITY_RATE);
-  else if (GetParticleQuality() == PARTICLE_QUALITY_LOW)
+  else if (CGraphicsQualityMgr::GetParticleQuality() == PARTICLE_QUALITY_LOW)
     fxSysPtr->SetRateMult(FX_MEDIUM_QUALITY_RATE);
-  else if (GetParticleQuality() >= PARTICLE_QUALITY_MEDIUM)
+  else if (CGraphicsQualityMgr::GetParticleQuality() >= PARTICLE_QUALITY_MEDIUM)
     fxSysPtr->SetRateMult(1.0f);
 
   g_fxMan.FxRwMatrixDestroy(pFxSysMat);
