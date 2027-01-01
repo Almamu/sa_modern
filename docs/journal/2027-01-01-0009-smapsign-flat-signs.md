@@ -1,4 +1,4 @@
-# 2026-12-31: flat signs and lettering don't cast into the shadow map (#6235)
+# 2027-01-01: flat signs and lettering don't cast into the shadow map (#6235)
 
 **Done.** The user found Ganton gym's logo casting, and the text on the building beside it. At Shadow Quality High and
 Very High a dark copy of each sign fell on the wall just behind it, offset by the sun.
