@@ -14,6 +14,7 @@
 #include "../Core/World.h"
 #include "../Core/player.h"
 #include "../Maths/Maths.h"
+#include "../ModelInfo/AtomicModelInfo.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/TimeModelInfo.h"
 #include "../Objects/Object.h"
@@ -88,8 +89,9 @@ const float MOON_FADE_TO = 0.5f;    // sinks this far (FindLight)
 // them, as far as these reaches
 const float CASTER_TOP_Z = 550.0f;
 const float RECEIVER_BOTTOM_Z = -10.0f;
-const float CASTER_REACH_MAX = 700.0f;   // towards the light, metres
-const float RECEIVER_REACH_MAX = 200.0f; // away from it
+const float CASTER_REACH_MAX = 700.0f;    // towards the light, metres
+const float RECEIVER_REACH_MAX = 200.0f;  // away from it
+const float FLAT_SHEET_THICKNESS = 0.02f; // a flat overlay's, metres (#6235)
 const uint8 CASTER_ALPHA_REF = 128;   // the cut-outs' alpha test in the pass:
                                       // half (a DXT1 cut-out's edge; texels
                                       // fainter than half, glass and the soft
@@ -583,6 +585,48 @@ bool CShadowMap::IsPairedTimeModel(int32 modelIndex) {
                  sizeof(int16), CompareModelIndices) != nullptr;
 }
 
+// #6235: a model drawn without writing the depth (the IDE's 0x40) that is one
+// flat sheet of see-through material: an overlay on another model's surface
+// (grnd_alpha6, a second copy of Ganton gym's "GYM" mural on its wall; the
+// San Fierro Medical Center's lettering, hosbibal3b_sfw; nine patches of dirt
+// and paint on the ground). Its shadow could only fall on that surface, a copy
+// offset by the sun. The signs and lettering inside a model's own mesh are the
+// renderer's to leave out (openglpipe.cpp's _rxOpenGLMarkFlatOverlays). 11
+// models of the stock map; the wires, fences and buntings drawn without the
+// depth aren't flat and keep casting
+bool CShadowMap::IsFlatOverlayModel(CEntity *pEntity) {
+  RwObject *object = pEntity->GetRwObject();
+  if (RwObjectGetType(object) != rpATOMIC)
+    return false;
+  const RpGeometry *pGeometry =
+      RpAtomicGetGeometry(reinterpret_cast<RpAtomic *>(object));
+  if (pGeometry->numMorphTargets < 1 || !pGeometry->morphTarget[0].verts ||
+      !pGeometry->triangles || pGeometry->numTriangles < 1)
+    return false;
+  for (int32 i = 0; i < pGeometry->matList.numMaterials; i++)
+    if (!CAtomicModelInfo::IsMaterialTranslucent(
+            pGeometry->matList.materials[i]))
+      return false;
+  const RwV3d *pVerts = pGeometry->morphTarget[0].verts;
+  const RpTriangle &first = pGeometry->triangles[0];
+  CVector a(pVerts[first.vertIndex[0]].x, pVerts[first.vertIndex[0]].y,
+            pVerts[first.vertIndex[0]].z);
+  CVector b(pVerts[first.vertIndex[1]].x, pVerts[first.vertIndex[1]].y,
+            pVerts[first.vertIndex[1]].z);
+  CVector c(pVerts[first.vertIndex[2]].x, pVerts[first.vertIndex[2]].y,
+            pVerts[first.vertIndex[2]].z);
+  CVector normal = CrossProduct(b - a, c - a);
+  if (normal.Magnitude() < 0.000001f)
+    return false;
+  normal.Normalise();
+  for (int32 i = 0; i < pGeometry->numVertices; i++) {
+    const CVector vertex(pVerts[i].x, pVerts[i].y, pVerts[i].z);
+    if (CMaths::Abs(DotProduct(vertex - a, normal)) > FLAT_SHEET_THICKNESS)
+      return false;
+  }
+  return true;
+}
+
 // whether a building's, a dummy's or an object's model casts into the map.
 // PC's own casters: its real-time shadows are the peds' and the cutscene
 // objects' (RealTimeShadow.cpp), and its stencil shadows the vehicles' and the
@@ -607,7 +651,8 @@ bool CShadowMap::IsPairedTimeModel(int32 modelIndex) {
 //    cast; the night's roller shutters (shutters0*_LAwN, laeGlenPark05Nt) are
 //    left out with the overlays, flat on their shop fronts;
 //  - the spray tags (the IDE's 0x100000, CTagManager::IsTag): paint on a
-//    wall, a few cm off it, not a thing in the light's way
+//    wall, a few cm off it, not a thing in the light's way;
+//  - a flat overlay drawn without the depth (IsFlatOverlayModel, #6235)
 // Every other model casts as it did, the trees' and fences' cut-outs among them
 bool CShadowMap::IsCasterModel(CEntity *pEntity) {
   CBaseModelInfo *pModelInfo =
@@ -618,6 +663,8 @@ bool CShadowMap::IsCasterModel(CEntity *pEntity) {
   if (pTimeInfo && pTimeInfo->GetTimeOn() > pTimeInfo->GetTimeOff() &&
       pTimeInfo->GetOtherTimeModel() == -1 &&
       !IsPairedTimeModel(pEntity->GetModelIndex()))
+    return false;
+  if (pModelInfo->GetDontWriteZBuffer() && IsFlatOverlayModel(pEntity))
     return false;
   return !CTagManager::IsTag(pEntity);
 }

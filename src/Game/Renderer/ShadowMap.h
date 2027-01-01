@@ -115,6 +115,7 @@ private:
   static void FindPairedTimeModels();
   static int CompareModelIndices(const void *a, const void *b);
   static bool IsPairedTimeModel(int32 modelIndex);
+  static bool IsFlatOverlayModel(CEntity *pEntity);
   static bool IsCasterModel(CEntity *pEntity);
   static void RenderCasterList(CPtrNode *pNode);
   static void RenderCasters(const CVector &toLight);
