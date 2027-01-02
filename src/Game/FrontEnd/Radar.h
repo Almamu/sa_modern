@@ -111,6 +111,12 @@
 #define RADAR_RUNWAY_HALF_SIZE 16.0f // real name unknown
 #define MAP_HERE_HALF_SIZE 25.0f     // real name unknown
 #define MAP_HERE_DISTANCE 17.0f      // real name unknown
+// the map's "you are here" arrow (hud.txd's arrow, and Vector Map and Icons'
+// vector/icons/hud/arrow.svg) has its four petals meet this far behind its
+// middle, towards the short petal, in halves of its size: row 20.5 of PC's
+// 32 x 32 sprite, (32, 41) of the SVG's 64 x 64 viewBox, 9/32 of the half
+// size. Not PC's: DrawYouAreHereSprite puts that point on the player (#6036)
+#define MAP_HERE_PIVOT (9.0f / 32.0f)
 // a radar point at least this far from the radar's centre (1 is its edge) is
 // drawn at the edge: no searchlight circle or runway light there. Real name
 // unknown: Android has the literal
