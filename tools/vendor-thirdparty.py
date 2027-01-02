@@ -161,6 +161,90 @@ RELEASES = {
         "src/truetype/ttgload.c src/truetype/ttgload.h src/truetype/ttgxvar.c src/truetype/ttgxvar.h "
         "src/truetype/ttinterp.c src/truetype/ttinterp.h src/truetype/ttobjs.c src/truetype/ttobjs.h "
         "src/truetype/ttpload.c src/truetype/ttpload.h"),
+    # ReShade (embedded, #6241, docs/reshade.md): crosire/reshade at 5d48777a (v6.9.1), GitHub's archive of the commit:
+    # what the embedded build compiles and includes (the runtime, overlay, add-on manager, effect compiler, the Vulkan
+    # and OpenGL backends, the resources it embeds, example 01), no hook; its submodules each come from their own
+    # archive, into their folder of deps/ (below)
+    "dc6f87f1c640f40a984c8839904299e14d9910cdfb3ed7a0a7db68c40f08feb8": (
+        "reshade-6.9.1", "https://github.com/crosire/reshade/archive/5d48777a8a48c2b331177a3f2578a0b01778bdf5.tar.gz",
+        "LICENSE.md README.md deps/imgui_config.cpp deps/imgui_config.hpp deps/stb_image/stb_image_dds.h "
+        "deps/stb_image/stb_image_write_hdr_png.h deps/stb_impl.c examples/01-fps_limit/fps_limit_addon.cpp examples/15-effect_runtime_sync/runtime_sync_addon.cpp "
+        "include/reshade.hpp include/reshade_api.hpp include/reshade_api_device.hpp include/reshade_api_format.hpp "
+        "include/reshade_api_pipeline.hpp include/reshade_api_resource.hpp include/reshade_events.hpp "
+        "include/reshade_overlay.hpp res/fonts/forkawesome.h res/fonts/forkawesome.inl res/main_icon_small.png "
+        "res/resource.h res/shaders/imgui_ps_430.glsl res/shaders/imgui_ps_450.spv res/shaders/imgui_vs_430.glsl "
+        "res/shaders/imgui_vs_450.spv res/shaders/mipmap_cs_430.glsl source/addon.cpp source/addon.hpp "
+        "source/addon_manager.cpp source/addon_manager.hpp source/dll_log.hpp source/dll_resources.hpp "
+        "source/effect_codegen.hpp source/effect_codegen_glsl.cpp source/effect_codegen_hlsl.cpp "
+        "source/effect_codegen_spirv.cpp source/effect_expression.cpp source/effect_expression.hpp "
+        "source/effect_lexer.cpp source/effect_lexer.hpp source/effect_module.hpp source/effect_parser.hpp "
+        "source/effect_parser_exp.cpp source/effect_parser_stmt.cpp source/effect_preprocessor.cpp "
+        "source/effect_preprocessor.hpp source/effect_symbol_table.cpp source/effect_symbol_table.hpp "
+        "source/effect_symbol_table_intrinsics.inl source/effect_token.hpp source/imgui_code_editor.cpp "
+        "source/imgui_code_editor.hpp source/imgui_function_table.cpp source/imgui_function_table_18600.cpp "
+        "source/imgui_function_table_18600.hpp source/imgui_function_table_18971.cpp "
+        "source/imgui_function_table_18971.hpp source/imgui_function_table_19000.cpp "
+        "source/imgui_function_table_19000.hpp source/imgui_function_table_19040.cpp "
+        "source/imgui_function_table_19040.hpp source/imgui_function_table_19180.cpp "
+        "source/imgui_function_table_19180.hpp source/imgui_function_table_19191.cpp "
+        "source/imgui_function_table_19191.hpp source/imgui_function_table_19222.cpp "
+        "source/imgui_function_table_19222.hpp source/imgui_function_table_19250.cpp "
+        "source/imgui_function_table_19250.hpp source/imgui_function_table_19310.cpp "
+        "source/imgui_function_table_19310.hpp source/imgui_widgets.cpp source/imgui_widgets.hpp "
+        "source/ini_file.cpp source/ini_file.hpp source/localization.hpp source/lockfree_linear_map.hpp "
+        "source/moving_average.hpp source/opengl/opengl_impl_command_list.cpp "
+        "source/opengl/opengl_impl_command_queue.cpp source/opengl/opengl_impl_device.cpp "
+        "source/opengl/opengl_impl_device.hpp source/opengl/opengl_impl_device_context.hpp "
+        "source/opengl/opengl_impl_state_block.cpp source/opengl/opengl_impl_state_block.hpp "
+        "source/opengl/opengl_impl_swapchain.cpp source/opengl/opengl_impl_swapchain.hpp "
+        "source/opengl/opengl_impl_type_convert.cpp source/opengl/opengl_impl_type_convert.hpp "
+        "source/platform_utils.hpp source/reshade_api_object_impl.hpp source/runtime.cpp source/runtime.hpp "
+        "source/runtime_api.cpp source/runtime_effect.hpp source/runtime_gui.cpp source/runtime_manager.cpp "
+        "source/runtime_manager.hpp source/state_block.cpp source/state_block.hpp "
+        "source/vulkan/vulkan_impl_command_list.cpp source/vulkan/vulkan_impl_command_list.hpp "
+        "source/vulkan/vulkan_impl_command_list_immediate.cpp source/vulkan/vulkan_impl_command_list_immediate.hpp "
+        "source/vulkan/vulkan_impl_command_queue.cpp source/vulkan/vulkan_impl_command_queue.hpp "
+        "source/vulkan/vulkan_impl_device.cpp source/vulkan/vulkan_impl_device.hpp "
+        "source/vulkan/vulkan_impl_swapchain.cpp source/vulkan/vulkan_impl_swapchain.hpp "
+        "source/vulkan/vulkan_impl_type_convert.cpp source/vulkan/vulkan_impl_type_convert.hpp"),
+    # ReShade's deps/imgui: Dear ImGui (docking), ReShade's deps/imgui
+    "030bb83d923df2e51ab9ec0b899675ec677b7644caf93851f13994a0723b3ce5": (
+        "reshade-6.9.1/deps/imgui", "https://github.com/ocornut/imgui/archive/144727fad6ded3055d388dadc4072c9c25ee1891.tar.gz",
+        "LICENSE.txt imconfig.h imgui.cpp imgui.h imgui_draw.cpp imgui_internal.h imgui_tables.cpp "
+        "imgui_widgets.cpp imstb_rectpack.h imstb_textedit.h imstb_truetype.h"),
+    # ReShade's deps/stb: stb_image and stb_image_write
+    "87e9ecd2d2e0cb8fa35bf5a93ea6ca3999595ea4f0a4738ed1aac0a34cbd4da9": (
+        "reshade-6.9.1/deps/stb", "https://github.com/nothings/stb/archive/6b5799bae8a1fe3792691ef4b72ae26434c3e799.tar.gz",
+        "LICENSE stb_image.h stb_image_write.h"),
+    # ReShade's deps/stb_image_resize: stb_image_resize2
+    "4dbb10deec4551c1fba0e3f88eed4b215de746e0c66b600324da08090f365d2a": (
+        "reshade-6.9.1/deps/stb_image_resize", "https://github.com/nothings/stb_image_resize/archive/a4f303e34a92d1410d510cbe85a1781ce4b8c9fd.tar.gz",
+        "LICENSE stb_image_resize2.h"),
+    # ReShade's deps/utfcpp: UTF8-CPP
+    "3652c79b4ca3194f7bfbb76b21b8fe507d83220f0a5cae76ffa8f7d634f54f58": (
+        "reshade-6.9.1/deps/utfcpp", "https://github.com/nemtrif/utfcpp/archive/3218d78a228e45b362d5b499d8dc9f60e6ce2e59.tar.gz",
+        "LICENSE source/utf8.h source/utf8/checked.h source/utf8/core.h source/utf8/cpp11.h source/utf8/cpp17.h "
+        "source/utf8/cpp20.h source/utf8/unchecked.h"),
+    # ReShade's deps/spirv: SPIR-V's headers
+    "18d0841f8b510c6ee7e361e725bddef5913dbacb507cbd6951fbc29f15474288": (
+        "reshade-6.9.1/deps/spirv", "https://github.com/KhronosGroup/SPIRV-Headers/archive/7845730cab6ebbdeb621e7349b7dc1a59c3377be.tar.gz",
+        "LICENSE include/spirv/unified1/GLSL.std.450.h include/spirv/unified1/spirv.hpp"),
+    # ReShade's deps/vma: the Vulkan Memory Allocator
+    "5e72cb8b7f788cb5c9ae8195936fcbb3f4e9a0b14cdf9abb05e472891e9098cf": (
+        "reshade-6.9.1/deps/vma", "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/archive/0f1a757da579831283413295cc7f3b47eb521c77.tar.gz",
+        "LICENSE.txt include/vk_mem_alloc.h"),
+    # ReShade's deps/fpng: fpng
+    "471cefb6240b4fa84317d9b8820aac302ae00ed833a5386861b912144e63165b": (
+        "reshade-6.9.1/deps/fpng", "https://github.com/richgel999/fpng/archive/925796543b9d26b8edfcdcecd94c1dac280f29fc.tar.gz",
+        "README.md src/fpng.cpp src/fpng.h"),
+    # ReShade's deps/jxl_simple_lossless: libjxl's simple lossless encoder
+    "40897f3eed63b2419d4e2afb936c7abdba2df6e96ad3388f27b3260d1b6fb2f0": (
+        "reshade-6.9.1/deps/jxl_simple_lossless", "https://github.com/kampidh/simple-lossless-encoder/archive/8dc970fc771e35239db55dfbce8f46f83f8e9b73.tar.gz",
+        "LICENSE PATENTS color_encoding.h simple_lossless.cc simple_lossless.h"),
+    # ReShade's deps/glad: glad's licence (its generated loader is thirdparty/reshade-6.9.1-glad)
+    "5abcb073f31bff5772cef9f386f5c7b10bf709738e9655e9adc988da84fc4fd3": (
+        "reshade-6.9.1/deps/glad", "https://github.com/crosire/glad/archive/598a6360b32c3b9283bb9fc79b84ee4d737cac9e.tar.gz",
+        "LICENSE"),
 }
 
 
@@ -188,13 +272,16 @@ def taken(path):
 
 
 def present(folder):
-    """The folder's files by path, VENDOR.md aside."""
+    """The folder's files by path, VENDOR.md aside, and those of another release's folder inside it (ReShade's deps/,
+    each from its own archive)."""
     found = {}
+    name_of = os.path.relpath(folder, THIRDPARTY).replace(os.sep, "/")
+    nested = [other[len(name_of) + 1:] + "/" for other, _, _ in RELEASES.values() if other.startswith(name_of + "/")]
     for directory, _, names in os.walk(folder):
         for name in names:
             path = os.path.join(directory, name)
             relative = os.path.relpath(path, folder).replace(os.sep, "/")
-            if relative != KEPT:
+            if relative != KEPT and not any(relative.startswith(inner) for inner in nested):
                 with open(path, "rb") as f:
                     found[relative] = f.read()
     return found

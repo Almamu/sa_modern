@@ -40,6 +40,9 @@
 #include <vector>
 
 #include "portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
+#if defined(GTASA_PORT_RESHADE)
+#include "../reshade/reshade_host.h" // #6241: ReShade (embedded)'s overlay
+#endif
 #include "skeleton/skeleton.h"
 
 namespace {
@@ -96,6 +99,9 @@ int testWindowMode = -1;
 // #5357), and whether it's on; the game's last warp while it was (in the
 // window's coordinates, heldX -1 for none), where the cursor goes when it ends
 bool relativeForDevice, relativeForPlay, relativeMouse;
+// #6241: ReShade's overlay takes the mouse: it's freed (not held in relative
+// mode) and the game doesn't see it
+bool reshadeMouse;
 int heldX = -1, heldY;
 
 // the event pumps (#4742): the thread SDL's video was initialised on, the only
@@ -1275,6 +1281,8 @@ void PortWindowKeepAlive(const char *where) {
   NotePump(where);
 }
 
+static void UpdateRelativeMouse(); // below
+
 bool PortWindowPollEvent(PortEvent *event) {
   NotePump("MessageLoop");
   ReadTestPad();
@@ -1297,9 +1305,28 @@ bool PortWindowPollEvent(PortEvent *event) {
     testWindowMode = -1;
     return true;
   }
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the window as ReShade's overlay scales its mouse, and the mouse
+  // freed while the overlay takes it
+  if (window && PortReShadeActive()) {
+    int width, height;
+    SDL_GetWindowSize(window, &width, &height);
+    PortReShadeWindowState(width, height, (SDL_GetModState() & KMOD_CAPS) != 0);
+    if (PortReShadeBlocksMouse() != reshadeMouse) {
+      reshadeMouse = !reshadeMouse;
+      UpdateRelativeMouse();
+    }
+  }
+#endif
   SDL_Event sdl;
   while (SDL_PollEvent(&sdl)) {
     memset(event, 0, sizeof(*event));
+#if defined(GTASA_PORT_RESHADE)
+    // #6241: ReShade's overlay sees the input first; what it takes, the game
+    // doesn't (reshade_input.cpp)
+    if (PortReShadeInputEvent(&sdl))
+      continue;
+#endif
     switch (sdl.type) {
     case SDL_QUIT:
       event->type = PORT_EVENT_QUIT;
@@ -1424,7 +1451,7 @@ void PortWindowShowCursor(bool show) {
 }
 
 static void UpdateRelativeMouse() {
-  bool relative = relativeForDevice || relativeForPlay;
+  bool relative = (relativeForDevice || relativeForPlay) && !reshadeMouse;
   if (relative == relativeMouse)
     return;
   relativeMouse = relative;
@@ -1478,6 +1505,11 @@ void PortWindowGetMouseState(PortMouseState *state) {
   state->wheel = wheelSinceRead;
   wheelSinceRead = 0;
   memset(state->buttons, 0, sizeof(state->buttons));
+  if (reshadeMouse) {
+    // #6241: ReShade's overlay has the mouse
+    state->dx = state->dy = state->wheel = 0;
+    return;
+  }
   // DirectInput's order: left, right, middle, then the two X buttons
   state->buttons[0] =
       ((buttons & SDL_BUTTON_LMASK) || testMouseLeft) ? 0x80 : 0;
@@ -1485,6 +1517,19 @@ void PortWindowGetMouseState(PortMouseState *state) {
   state->buttons[2] = (buttons & SDL_BUTTON_MMASK) ? 0x80 : 0;
   state->buttons[3] = (buttons & SDL_BUTTON_X1MASK) ? 0x80 : 0;
   state->buttons[4] = (buttons & SDL_BUTTON_X2MASK) ? 0x80 : 0;
+}
+
+int PortWindowTranslateKey(const SDL_Keysym *key) { return TranslateKey(*key); }
+
+std::string PortWindowGetClipboardText() {
+  char *text = SDL_GetClipboardText();
+  std::string copy = text ? text : "";
+  SDL_free(text);
+  return copy;
+}
+
+void PortWindowSetClipboardText(const char *text) {
+  SDL_SetClipboardText(text);
 }
 
 bool PortWindowIsShiftDown(bool right) {

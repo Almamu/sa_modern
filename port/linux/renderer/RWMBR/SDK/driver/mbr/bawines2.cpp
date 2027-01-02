@@ -402,6 +402,17 @@ extern "C" void PortRenderScaleBeginScene(void) {
   renderQueue->ApplyQueued();
 }
 
+// #6241: ReShade (embedded)'s points in the frame (docs/reshade.md), from Idle
+// (Main.cpp): PORT_EFFECTS_DEPTH where the scene's depth is whole, before the
+// post effects; PORT_EFFECTS_RUN where the scene ends, before the HUD. Queued
+// only while ReShade is on (PortRendererEffectsWanted, the backend's)
+extern "C" void PortRenderEffects(int point) {
+  if (!renderQueue || !PortRendererEffectsWanted())
+    return;
+  renderQueue->QueueCommand(point == 0 ? rqEffectsDepth : rqEffects);
+  renderQueue->ApplyQueued();
+}
+
 extern "C" void PortRenderScaleEndScene(void) {
   if (!sceneOpen)
     return;

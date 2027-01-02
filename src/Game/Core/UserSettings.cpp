@@ -392,6 +392,11 @@ const CUserSettings::KeyInfo CUserSettings::ms_aKeys[] = {
     {"Display", "SmoothGradients",
      "1 smooths the colour bands in gradients (the default), 0 is PC's 8-bit "
      "frame"},
+    {"Display", "ReShade",
+     "ReShade (embedded, #6241, docs/reshade.md): 1 runs ReShade's effects, "
+     "its overlay ([Bindings] RESHADE_OVERLAY) and its add-ons on the Vulkan "
+     "renderer (Linux x86-64 so far), 0 (the default) loads nothing of it; "
+     "read at the start"},
     {"Display", "PS2Visuals",
      "Display > Graphics' PS2 Visuals: 1 takes the PlayStation 2's look (its "
      "post effects and timecycp.dat's colours"
@@ -540,6 +545,11 @@ const CUserSettings::KeyInfo CUserSettings::ms_aKeys[] = {
     {"Bindings", "PERF_OVERLAY",
      "The performance overlay's key (Off, Simple, Detailed): Key: and Key2: "
      "only, F9 by default"},
+    // not an action (#6241): the key that opens and closes ReShade
+    // (embedded)'s overlay (port/linux/platform/reshade_input.cpp)
+    {"Bindings", "RESHADE_OVERLAY",
+     "ReShade (embedded)'s overlay's key, with [Display] ReShade on: Key: and "
+     "Key2: only, Home by default"},
     // the second player's pad (#5954): Controller Setup with Player 2
     // chosen. The keyboard and the mouse are always the first player's
     {"Player2", "InvertPadLeftX", "0 or 1"},
@@ -1537,6 +1547,8 @@ const CUserSettings::NamedKey CUserSettings::ms_aNamedKeys[] = {
     {"FXAA", "Display", "FXAA", false, NamedKey::BOOL, 0, 1, "0"},
     {"SmoothGradients", "Display", "SmoothGradients", false, NamedKey::BOOL, 0,
      1, "1"}, // on at the Medium preset too (#6026)
+    {"ReShade", "Display", "ReShade", false, NamedKey::BOOL, 0, 1,
+     "0"}, // #6241: ReShade (embedded), off by default
     {"PS2Visuals", "Display", "PS2Visuals", false, NamedKey::BOOL, 0, 1,
      "0"}, // #5791
     {"VectorArt", "Display", "VectorArt", false, NamedKey::BOOL, 0, 1,

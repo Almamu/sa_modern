@@ -529,6 +529,11 @@ void TheGame() {
 // driver's d3d9device.c), around Idle's 3D scene
 extern "C" void PortRenderScaleBeginScene(void);
 extern "C" void PortRenderScaleEndScene(void);
+// #6241: ReShade (embedded)'s points in the frame (docs/reshade.md): the
+// renderers' (the ports' bawines2.cpp; nothing on D3D9's d3d9device.c yet)
+#define PORT_EFFECTS_DEPTH 0 // the scene's depth whole, before the post effects
+#define PORT_EFFECTS_RUN 1   // the scene's end, before the HUD
+extern "C" void PortRenderEffects(int point);
 #include "Screenshot.h" // F12's screenshots (#5829): not PC's
 
 // New (#5781): with sa.ini's [Display] DrawBeyondFarClip (on by default) the
@@ -777,6 +782,9 @@ void RenderEffects() {
   CRenderer::RenderFirstPersonVehicle();
 
   CPerfOverlay::SetStage(PORT_STAGE_POST);
+  // #6241: the depth ReShade's effects read, before the post effects: the heat
+  // haze's alpha mask clears it (CPostEffects::HeatHazeFX)
+  PortRenderEffects(PORT_EFFECTS_DEPTH);
   CPostEffects::Render();
 }
 
@@ -1199,6 +1207,10 @@ void Idle(void *param) {
       TheCamera.SetMotionBlurAlpha(150);
 
     TheCamera.RenderMotionBlur();
+
+    // #6241: ReShade's effects, on the scene with the game's post effects and
+    // motion blur, before the HUD (and before F12's held scene takes it)
+    PortRenderEffects(PORT_EFFECTS_RUN);
 
     // #5816: the scene filtered to the screen's size, the HUD drawn over it;
     // with F12's screenshot (#5829) at Render Scale above 1, the HUD drawn into

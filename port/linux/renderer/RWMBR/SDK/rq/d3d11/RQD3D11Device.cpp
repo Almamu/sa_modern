@@ -1256,5 +1256,9 @@ void RQ_Command_rqGpuMark(char *&qData) {
     d11::TimerShadowMark((RQGpuMark)mark);
 }
 
+// #6241: ReShade (embedded)'s points (RenderQueue.h): Vulkan's only, so far
+void RQ_Command_rqEffectsDepth(char *&qData) {}
+void RQ_Command_rqEffects(char *&qData) {}
+
 const char *RQGetVendor() { return "Direct3D 11"; }
 const char *RQGetRenderer() { return "Direct3D 11"; }

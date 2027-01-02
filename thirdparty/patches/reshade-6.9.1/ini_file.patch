@@ -1,0 +1,14 @@
+# #6241: a new ini_file's last load time starts at the earliest file time, not at zero: libstdc++'s file clock counts from 2174, so every file was taken as loaded already and read as empty.
+--- a/source/ini_file.cpp
++++ b/source/ini_file.cpp
+@@ -19,7 +19,9 @@ reshade::ini_file &reshade::global_config()
+ 	return ini_file::load_cache(g_reshade_base_path / L"ReShade.ini");
+ }
+ 
+-reshade::ini_file::ini_file(const std::filesystem::path &path) : _path(path)
++reshade::ini_file::ini_file(const std::filesystem::path &path) : _path(path),
++	// A file time of zero is not the earliest one with every standard library (libstdc++ counts from 2174), so start from the earliest, or an existing file would be taken as loaded already
++	_modified_at(std::filesystem::file_time_type::min())
+ {
+ 	load();
+ }

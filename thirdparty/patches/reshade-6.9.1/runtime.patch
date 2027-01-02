@@ -1,0 +1,15 @@
+# #6241: resolve_path turns backslashes into slashes outside Windows (the runtime's defaults, and ReShade.ini files made on Windows).
+--- a/source/runtime.cpp
++++ b/source/runtime.cpp
+@@ -151,6 +151,11 @@ bool resolve_path(std::filesystem::path &path, std::error_code &ec, const std::f
+ 		return false;
+ 
+ 	path = std::filesystem::u8path(expand_macro_string(path.u8string()));
++#ifndef _WIN32
++	// Paths are written with backslashes on Windows (the defaults, and configurations made there)
++	if (std::string generic = path.u8string(); generic.find('\\') != std::string::npos)
++		std::replace(generic.begin(), generic.end(), '\\', '/'), path = std::filesystem::u8path(generic);
++#endif
+ 
+ 	// First convert path to an absolute path
+ 	// Ignore the working directory and instead start relative paths at the DLL location

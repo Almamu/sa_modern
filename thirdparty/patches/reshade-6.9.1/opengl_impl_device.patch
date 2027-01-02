@@ -1,0 +1,19 @@
+# #6241: a block round create_pipeline's impl, so GCC and clang take its goto past the initialisation.
+--- a/source/opengl/opengl_impl_device.cpp
++++ b/source/opengl/opengl_impl_device.cpp
+@@ -2224,6 +2224,7 @@ bool reshade::opengl::device_impl::create_pipeline(api::pipeline_layout, uint32_
+ 		}
+ 	}
+ 
++	{ // GCC/Clang: goto may not cross this initialization
+ 	pipeline_impl *const impl = new pipeline_impl();
+ 
+ 	if (!shaders.empty())
+@@ -2330,6 +2331,7 @@ bool reshade::opengl::device_impl::create_pipeline(api::pipeline_layout, uint32_
+ 
+ 	*out_pipeline = { reinterpret_cast<uintptr_t>(impl) };
+ 	return true;
++	}
+ 
+ exit_failure:
+ 	for (const GLuint shader : shaders)

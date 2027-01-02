@@ -116,3 +116,7 @@ void PortRendererGpuMark(int mark);
 void RQ_Command_rqGpuMark(char *&qData) {
   PortRendererGpuMark((int)RQ_PopFromQueue<unsigned int>(qData));
 }
+
+// #6241: ReShade (embedded)'s points (RenderQueue.h): not on GL ES 2 yet
+void RQ_Command_rqEffectsDepth(char *&qData) {}
+void RQ_Command_rqEffects(char *&qData) {}

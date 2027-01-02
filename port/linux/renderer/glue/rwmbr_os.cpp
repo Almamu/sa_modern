@@ -836,6 +836,21 @@ void PortRendererSetFxaa(bool on) {
 
 bool PortRendererFxaa() { return __atomic_load_n(&fxaa, __ATOMIC_SEQ_CST); }
 
+// #6241: ReShade (embedded) runs on the backend's device (its backend sets it
+// as the device opens), so the frame's effects points are queued
+// (bawines2.cpp's PortRenderEffects)
+class CPortEffects {
+public:
+  static bool ms_bWanted;
+};
+bool CPortEffects::ms_bWanted;
+void PortRendererSetEffects(bool on) {
+  __atomic_store_n(&CPortEffects::ms_bWanted, on, __ATOMIC_SEQ_CST);
+}
+bool PortRendererEffectsWanted() {
+  return __atomic_load_n(&CPortEffects::ms_bWanted, __ATOMIC_RELAXED);
+}
+
 // ---- Render Scale (#5816, docs/linux-port.md#render-scale) ----
 
 void PortRendererScaledSize(float scale, unsigned width, unsigned height,

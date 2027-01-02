@@ -74,6 +74,34 @@ upstream's, and `tools/vendor-thirdparty.py` checks them against the tarball.
 |---|---|---|---|
 | lunasvg 3.5.0, with plutovg 1.3.1 | `thirdparty/lunasvg-3.5.0` | sammycage/lunasvg `v3.5.0`, GitHub's tag archive (plutovg in its `plutovg/`) | MIT, both; plutovg's `plutovg-ft-*` files under the FreeType License (`plutovg/source/FTL.TXT`) |
 
+## ReShade, for the Linux port's Vulkan renderer
+
+ReShade (embedded, #6241, [reshade.md](reshade.md)): ReShade 6.9.1's runtime, overlay, add-on manager, effect compiler
+and Vulkan and OpenGL backends, compiled by `port/linux/reshade/reshade.cmake` into the Linux x86-64 port, with no
+hook (no MinHook) and the port's own Win32 names. Each folder's `VENDOR.md` gives its commits, archives and sha256s;
+the files are byte for byte upstream's, and `tools/vendor-thirdparty.py` checks them against the archives (ReShade's
+and each submodule's, into its `deps/` folder). Our changes are `thirdparty/patches/reshade-6.9.1/`'s eight patches,
+which `tools/libsource.py` applies into `thirdparty/prepared/reshade-6.9.1/` (only the files they change, and
+`include/` whole, its headers including each other by quoted names); the build puts it ahead of the folder. Its
+warnings are its own (`-w`, as the other libraries'); the host's files take the port's.
+
+| Library | Folder | Upstream | Licence |
+|---|---|---|---|
+| ReShade 6.9.1 | `thirdparty/reshade-6.9.1` | crosire/reshade `5d48777a` (v6.9.1) | BSD-3-Clause (the API headers BSD-3-Clause OR MIT), © Patrick Mours |
+| Dear ImGui (docking) | `thirdparty/reshade-6.9.1/deps/imgui` | ocornut/imgui `144727fa` | MIT |
+| stb_image, stb_image_write, stb_image_resize2 | `deps/stb`, `deps/stb_image_resize` | nothings/stb `6b5799ba`, nothings/stb_image_resize `a4f303e3` | MIT or public domain |
+| UTF8-CPP | `deps/utfcpp` | nemtrif/utfcpp `3218d78a` | BSL-1.0 |
+| SPIRV-Headers | `deps/spirv` | KhronosGroup/SPIRV-Headers `7845730c` | MIT-style (Khronos) |
+| Vulkan Memory Allocator | `deps/vma` | GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator `0f1a757d` | MIT |
+| fpng | `deps/fpng` | richgel999/fpng `92579654` | public domain (Unlicense) |
+| libjxl's simple lossless encoder | `deps/jxl_simple_lossless` | kampidh/simple-lossless-encoder `8dc970fc` | BSD-3-Clause (and libjxl's `PATENTS`) |
+| Fork Awesome (the overlay's icons) | `res/fonts/forkawesome.*` | in ReShade | SIL OFL 1.1 |
+| glad's loader (generated) | `thirdparty/reshade-6.9.1-glad` | crosire/glad `598a6360`, Vulkan-Headers `v1.4.357`'s `vk.xml` | public domain / WTFPL / CC0 (glad's output); Apache-2.0 OR MIT (`vk.xml`), MIT (`khrplatform.h`) |
+
+`res/version.h`, which upstream writes with PowerShell, is written by `reshade.cmake` ("6.9.1 UNOFFICIAL", as
+upstream's own unsigned builds say). The Linux releases ship every licence above in `licences/` (`ReShade-LICENSE.txt`
+and the others, release.yml), and ReShade's overlay shows them on its About page.
+
 ## Header-only libraries for every port and the Windows exes
 
 The ports' log (`port/linux/platform/portlog.cpp`, #5733, [docs/linux-port.md](linux-port.md#the-log)): fmtlog's

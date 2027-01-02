@@ -1,0 +1,15 @@
+# #6241: RESHADE_API_LIBRARY_EXPORT defines RESHADE_API_LIBRARY off MSVC too (upstream only does it for MSVC), and the API's exports are default-visibility symbols.
+--- a/include/reshade.hpp
++++ b/include/reshade.hpp
+@@ -16,7 +16,10 @@
+ #if defined(RESHADE_API_LIBRARY) || defined(RESHADE_API_LIBRARY_EXPORT)
+ 
+ #ifndef _MSC_VER
+-	#define RESHADE_API_LIBRARY_DECL extern "C"
++	#ifdef RESHADE_API_LIBRARY_EXPORT
++		#define RESHADE_API_LIBRARY 1
++	#endif
++	#define RESHADE_API_LIBRARY_DECL extern "C" __attribute__((visibility("default")))
+ #elif defined(RESHADE_API_LIBRARY_EXPORT)
+ 	#define RESHADE_API_LIBRARY 1
+ 	#define RESHADE_API_LIBRARY_DECL extern "C" __declspec(dllexport)

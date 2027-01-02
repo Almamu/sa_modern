@@ -68,6 +68,7 @@
 #define PortShadowMapEndReceivers GTASA_RENDER_SET_NAME(PortShadowMapEndReceivers)
 #define PortRenderScaleBeginScene GTASA_RENDER_SET_NAME(PortRenderScaleBeginScene)
 #define PortRenderScaleEndScene GTASA_RENDER_SET_NAME(PortRenderScaleEndScene)
+#define PortRenderEffects GTASA_RENDER_SET_NAME(PortRenderEffects)
 #define PortRendererGetStats GTASA_RENDER_SET_NAME(PortRendererGetStats)
 #define PortRendererStatsWanted GTASA_RENDER_SET_NAME(PortRendererStatsWanted)
 #define PortRendererGetVideoMemory GTASA_RENDER_SET_NAME(PortRendererGetVideoMemory)

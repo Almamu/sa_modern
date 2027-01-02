@@ -1,0 +1,69 @@
+# #6241: the private-data templates (get_private_data<T> and the rest) off MSVC: a 16-byte key from the type's name where __uuidof isn't there.
+--- a/include/reshade_api_device.hpp
++++ b/include/reshade_api_device.hpp
+@@ -257,6 +257,29 @@ namespace reshade::api
+ 		adapter_luid,
+ 	};
+ 
++	/// <summary>
++	/// 16-byte key for 'get_private_data&lt;T&gt;()' and friends: '__uuidof(T)' on MSVC, a hash of the type name elsewhere.
++	/// </summary>
++	template <typename T>
++	inline const uint8_t *private_data_guid()
++	{
++#ifdef _MSC_VER
++		return reinterpret_cast<const uint8_t *>(&__uuidof(T));
++#else
++		const char *const name = __PRETTY_FUNCTION__; // Contains the name of 'T'
++		static const struct guid_t { uint8_t bytes[16]; } guid = [name]() {
++			guid_t g = {};
++			uint64_t h1 = 14695981039346656037ull, h2 = 1099511628211ull;
++			for (const char *c = name; *c != '\0'; ++c)
++				h1 = (h1 ^ static_cast<uint8_t>(*c)) * 1099511628211ull, h2 = (h2 ^ static_cast<uint8_t>(*c)) * 14695981039346656037ull + 1;
++			for (int i = 0; i < 8; ++i)
++				g.bytes[i] = static_cast<uint8_t>(h1 >> (i * 8)), g.bytes[8 + i] = static_cast<uint8_t>(h2 >> (i * 8));
++			return g;
++		}();
++		return guid.bytes;
++#endif
++	}
++
+ 	/// <summary>
+ 	/// The base class for objects provided by the ReShade API.
+ 	/// <para>This lets you store and retrieve custom data with objects, e.g. to be able to communicate persistent information between event callbacks.</para>
+@@ -297,14 +320,13 @@ namespace reshade::api
+ 			get_private_data(guid, &res);
+ 			return reinterpret_cast<T *>(static_cast<uintptr_t>(res));
+ 		}
+-#ifdef _MSC_VER
+ 		/// <summary>
+ 		/// Gets a reference to user-defined data from the object that was previously allocated via <see cref="create_private_data"/>.
+ 		/// </summary>
+ 		template <typename T>
+ 		T *get_private_data() const
+ 		{
+-			return get_private_data<T>(reinterpret_cast<const uint8_t *>(&__uuidof(T)));
++			return get_private_data<T>(reinterpret_cast<const uint8_t *>(private_data_guid<T>()));
+ 		}
+ 		/// <summary>
+ 		/// Allocates user-defined data and stores it in the object.
+@@ -313,7 +335,7 @@ namespace reshade::api
+ 		T *create_private_data(Args &&... args)
+ 		{
+ 			uint64_t res = reinterpret_cast<uintptr_t>(new T(static_cast<Args &&>(args)...));
+-			set_private_data(reinterpret_cast<const uint8_t *>(&__uuidof(T)),  res);
++			set_private_data(reinterpret_cast<const uint8_t *>(private_data_guid<T>()),  res);
+ 			return reinterpret_cast<T *>(static_cast<uintptr_t>(res));
+ 		}
+ 		/// <summary>
+@@ -323,9 +345,8 @@ namespace reshade::api
+ 		void destroy_private_data()
+ 		{
+ 			delete get_private_data<T>();
+-			set_private_data(reinterpret_cast<const uint8_t *>(&__uuidof(T)), 0);
++			set_private_data(reinterpret_cast<const uint8_t *>(private_data_guid<T>()), 0);
+ 		}
+-#endif
+ 	};
+ 
+ 	/// <summary>

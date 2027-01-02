@@ -243,6 +243,11 @@ def one_run(args, name, scene, run_dir, menu=None, shot=False):
         os.makedirs(os.path.join(run_dir, d))
     user = os.path.join(run_dir, "user")
     open(os.path.join(user, "sa.ini"), "w").write(settings_ini(args))
+    # --user-file SRC=DEST: a file into the run's user folder (#6241: ReShade's ReShade.ini and preset, reshade/...)
+    for spec in getattr(args, "user_file", []):
+        src, dest = spec.split("=", 1)
+        os.makedirs(os.path.dirname(os.path.join(user, dest)) or user, exist_ok=True)
+        shutil.copyfile(src, os.path.join(user, dest))
     rt = "/tmp/gb%d" % os.getpid()  # short: Unix socket paths stop at 108 characters
     shutil.rmtree(rt, ignore_errors=True)
     os.makedirs(rt, mode=0o700)
@@ -1007,6 +1012,7 @@ def main():
     r.add_argument("--settings", default="user", help="user (the player's sa.ini, read only), default or a file")
     r.add_argument("--set", action="append", default=[], help="Key=Value of sa.ini's [Display] or [Game]")
     r.add_argument("--env", action="append", default=[], help="K=V for the game")
+    r.add_argument("--user-file", action="append", default=[], help="SRC=DEST: a file into the run's user folder")
     r.add_argument("--secs", type=float, default=20, help="game seconds measured a run, after the warm-up")
     r.add_argument("--timeout", type=float, default=600)
     r.add_argument("--max-load", type=float, default=12.0, help="wait while more threads than this are running (other builds)")
@@ -1038,6 +1044,7 @@ def main():
     m.add_argument("--settings", default="user")
     m.add_argument("--set", action="append", default=[])
     m.add_argument("--env", action="append", default=[])
+    m.add_argument("--user-file", action="append", default=[], help="SRC=DEST: a file into the run's user folder")
     m.add_argument("--secs", type=float, default=15)
     m.add_argument("--menu-wait", type=float, default=40, help="seconds from the start to the menu (or Escape)")
     m.add_argument("--pause-wait", type=float, default=240,
@@ -1057,6 +1064,7 @@ def main():
     sh.add_argument("--settings", default="user")
     sh.add_argument("--set", action="append", default=[])
     sh.add_argument("--env", action="append", default=[])
+    sh.add_argument("--user-file", action="append", default=[], help="SRC=DEST: a file into the run's user folder")
     sh.add_argument("--timeout", type=float, default=600)
     sh.add_argument("--ssh", default="")
     sh.add_argument("--ssh-key", default="")
