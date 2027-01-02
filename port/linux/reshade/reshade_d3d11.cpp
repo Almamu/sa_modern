@@ -304,7 +304,8 @@ void CReShadeD3D11::DestroyEffectsImages() {
       ms_pDevice->destroy_resource_view(*view);
     *view = {0};
   }
-  for (reshade::api::resource *resource : {&ms_EffectsColour, &ms_EffectsDepth}) {
+  for (reshade::api::resource *resource :
+       {&ms_EffectsColour, &ms_EffectsDepth}) {
     if (resource->handle)
       ms_pDevice->destroy_resource(*resource);
     *resource = {0};

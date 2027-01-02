@@ -54,9 +54,12 @@ using reshade::d3d12::to_handle;
 class CReShadeD3D12Device : public device_impl {
 public:
   using device_impl::device_impl;
-  void Register(ID3D12Resource *resource) { register_resource(resource, false); }
+  void Register(ID3D12Resource *resource) {
+    register_resource(resource, false);
+  }
   void Unregister(ID3D12Resource *resource) { unregister_resource(resource); }
-  void RegisterView(D3D12_CPU_DESCRIPTOR_HANDLE handle, ID3D12Resource *resource,
+  void RegisterView(D3D12_CPU_DESCRIPTOR_HANDLE handle,
+                    ID3D12Resource *resource,
                     const reshade::api::resource_view_desc &desc) {
     register_resource_view(handle, resource, desc);
   }
@@ -310,9 +313,9 @@ bool PortReShadeD3D12Draw(void *list, uint32_t vertices, uint32_t instances,
       !reshade::has_addon_event<reshade::addon_event::draw>())
     return false;
   CReShadeD3D12List *listImpl = CReShadeD3D12::List(list);
-  return listImpl && reshade::invoke_addon_event<reshade::addon_event::draw>(
-                         listImpl, vertices, instances, firstVertex,
-                         firstInstance);
+  return listImpl &&
+         reshade::invoke_addon_event<reshade::addon_event::draw>(
+             listImpl, vertices, instances, firstVertex, firstInstance);
 }
 
 bool PortReShadeD3D12DrawIndexed(void *list, uint32_t indices,
@@ -367,7 +370,8 @@ void CReShadeD3D12::DestroyEffectsImages() {
       ms_pDevice->destroy_resource_view(*view);
     *view = {0};
   }
-  for (reshade::api::resource *resource : {&ms_EffectsColour, &ms_EffectsDepth}) {
+  for (reshade::api::resource *resource :
+       {&ms_EffectsColour, &ms_EffectsDepth}) {
     if (resource->handle)
       ms_pDevice->destroy_resource(*resource);
     *resource = {0};
@@ -459,9 +463,8 @@ bool PortReShadeD3D12RenderEffects(void *list, bool depth) {
   if (!runtime || !listImpl || !CReShadeD3D12::ms_EffectsTarget.handle)
     return false;
   // the scene's depth, as the game hands it over (no Generic Depth add-on)
-  CReShadeHost::BindDepth(runtime, depth
-                                       ? CReShadeD3D12::ms_EffectsDepthView.handle
-                                       : 0);
+  CReShadeHost::BindDepth(
+      runtime, depth ? CReShadeD3D12::ms_EffectsDepthView.handle : 0);
   // ReShade binds its own descriptor heaps and root signatures
   listImpl->Forget();
   runtime->render_effects(listImpl, CReShadeD3D12::ms_EffectsTarget,

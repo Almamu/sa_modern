@@ -77,9 +77,10 @@ void EffectsRun() {
   D3D11_TEXTURE2D_DESC desc;
   BackColor()->GetDesc(&desc);
   // the scene turned over into the effects' image (their first row the top)
-  if (!CopyTurnedOver(BackColorView(),
-                      (ID3D11RenderTargetView *)D11Effects::ms_Images.colourTarget,
-                      desc.Width, desc.Height))
+  if (!CopyTurnedOver(
+          BackColorView(),
+          (ID3D11RenderTargetView *)D11Effects::ms_Images.colourTarget,
+          desc.Width, desc.Height))
     return;
   // the depth, if this frame's was copied
   const bool depth = D11Effects::ms_bDepthCopied &&
