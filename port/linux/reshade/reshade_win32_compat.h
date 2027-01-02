@@ -13,6 +13,7 @@
 #pragma once
 
 #include <cerrno>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -24,6 +25,14 @@
 #include <pthread.h>
 #include <sys/time.h>
 #include <unistd.h>
+
+// libstdc++ before GCC 14 (Ubuntu 24.04's 13) has no std::powf, which C++17
+// names and ReShade's runtime.cpp calls
+#if defined(__GLIBCXX__) && defined(_GLIBCXX_RELEASE) && _GLIBCXX_RELEASE < 14
+namespace std {
+using ::powf;
+} // namespace std
+#endif
 
 // ---- the C library's extensions ----
 
