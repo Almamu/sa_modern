@@ -259,7 +259,7 @@ jobs:
       - name: The exe's imports
         run: |
           out=build/windows-${{ matrix.arch }}
-          ls -l "$out/gta_sa.exe" "$out/gta_sa.pdb" "$out/gta_sa.symbols.txt" "$out"/*.dll
+          ls -l "$out/gta_sa.exe" "$out/gta_sa.pdb" "$out/gta_sa.symbols.txt" "$out/gta_sa.modding.txt" "$out"/*.dll
           dumpbin=$(ls -d "/c/Program Files/Microsoft Visual Studio"/*/*/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe | tail -1)
           "$dumpbin" -nologo -headers "$out/gta_sa.exe" | grep -E 'machine|image base' | head -3
           "$dumpbin" -nologo -dependents "$out/gta_sa.exe" | grep -i '\.dll' | sort -u

@@ -5,7 +5,7 @@ usage: windows.py [--arch x86|x64] [--jobs N] [--out FOLDER]
 
 It's ide/vs2025's Normal configuration (Win32 for x86, x64), every project's units as tools/project.py reads them,
 compiled by cl with each unit's own settings (MASM's by ml or ml64), and linked by link into build/windows-<arch>/gta_sa.exe,
-with its PDB, map and symbols file (linksymbols.py) and the DLLs it loads next to it: D3DX9_43.dll, OpenAL Soft's
+with its PDB, map, symbols file (linksymbols.py) and SDK game manifest (game_manifest.py), and the DLLs it loads next to it: D3DX9_43.dll, OpenAL Soft's
 OpenAL32.dll and FFmpeg's, from build/windows-libs/ (windows_libs.py, which this runs first).
 
 - **The toolchain** is the installed Visual Studio's (2019 or later, with the C++ workload and a Windows 10/11 SDK):
@@ -37,6 +37,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import linksymbols  # noqa: E402
+import game_manifest  # noqa: E402
 import project  # noqa: E402
 import windows_libs  # noqa: E402
 
@@ -358,7 +359,10 @@ def build(args):
         shutil.copy2(source, output)
     if not linksymbols.run(exe):
         return 1
-    return 0
+    # The manifest is a sibling of the exe/PDB/map.  Missing LLVM or partial
+    # debug data yields an honest partial file; a real collection error fails
+    # the build just like the symbols file does.
+    return game_manifest.main([exe, "--source-revision", git_text(ROOT, "rev-parse", "--short=12", "HEAD")])
 
 
 def main():

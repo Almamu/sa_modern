@@ -97,7 +97,7 @@ if arm64 then arm64Shell else
 # clang, as the port's compiler (gcc refuses TaskSeekEntity.h's templates: docs/linux-port.md)
 target.mkShell.override { stdenv = target.clangStdenv; } {
   # the tools run on the build machine
-  nativeBuildInputs = with pkgs; [ cmake pkg-config python3 ]
+  nativeBuildInputs = with pkgs; [ cmake pkg-config python3 llvmPackages.llvm ]
     # clang-tidy for tools/tidy.py (#5854): this pin's clang-tools, the same LLVM 21.1.8 as the compiler
     ++ pkgs.lib.optional tidy pkgs.clang-tools;
   # the target's (i686 or x86-64) libraries

@@ -154,7 +154,7 @@ jobs:
           fi
           apt-get update -q
           apt-get install -y -q curl ca-certificates unzip file xvfb python3
-          apt-get install -y -q $compiler clang cmake pkg-config libsdl2-dev$a libgles2$a \
+          apt-get install -y -q $compiler clang llvm cmake pkg-config libsdl2-dev$a libgles2$a \
             libegl1$a libgl1-mesa-dri$a libopenal-dev$a libvorbis-dev$a libogg-dev$a \
             libavcodec-dev$a libavformat-dev$a libswscale-dev$a \
             libvulkan-dev$a mesa-vulkan-drivers$a
@@ -190,7 +190,7 @@ jobs:
             echo "::error::gta_sa links shaderc or FFmpeg (#5663: they're loaded at run time)"
             exit 1
           fi
-          ls -l build/linux/gta_sa
+          ls -l build/linux/gta_sa build/linux/gta_sa.modding.txt
           grep -c 'warning:' "$RUNNER_TEMP/build.log" | sed 's/^/compiler warnings: /' || true
 
       - name: The port's tests (ctest)

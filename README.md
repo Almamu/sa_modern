@@ -426,6 +426,35 @@ aren't names: IDA's placeholders (`sub_`, `unk_`...), names with a `$`, string a
 own (import tables, absolute symbols). Several names at one address
 (a constructor's C1 and C2, a folded function) each get a line. If a build can't write its file, it says so and fails.
 
+### The SDK game manifest
+
+The SDK's proposed v1 manifest is written beside the exe as `gta_sa.modding.txt`. For macOS it is written beside the
+`.app` bundle as `gtasa-pc.modding.txt`, outside the bundle's signed resources. It is separate from the
+compatibility-oriented `gta_sa.symbols.txt` above. `tools/game_manifest.py`
+collects the executable's identity and unfiltered linker symbols, converts addresses to RVAs, and uses the matching
+PDB or DWARF data for layouts:
+
+```
+python3 tools/game_manifest.py build/windows-x64/gta_sa.exe
+python3 tools/game_manifest.py build/linux/gta_sa --debug build/linux/gta_sa.debug
+python3 tools/game_manifest.py gtasa-pc.app/Contents/MacOS/gtasa-pc --dsym gtasa-pc.app.dSYM
+```
+
+Use `--map`, `--pdb`, `--debug`/`--dsym`, `-o`, `--target-triple` and `--source-revision` when the defaults do not
+apply. A universal Mach-O requires `--arch arm64` or `--arch x86_64`; each slice gets its own
+`gtasa-pc.<arch>.modding.txt`, and both name the universal executable's SHA-256. The manifest has `[manifest]`,
+`[abi]`, `[symbols]`, and, when known, `[type]`, `[function]`, `[vtable]` and `[global]` sections. Its records are
+deterministic, strings are escaped, and no runtime load base is stored.
+
+`symbols_complete` and `layout_complete` describe coverage independently. ELF TLS symbols are skipped because their
+`st_value` is a TLS offset, not an image RVA, which makes `symbols_complete=false`. Missing or unsupported debug
+information produces a valid partial manifest with `layout_complete=false`; no offset, signature or vtable slot is invented.
+`--require-complete` writes the file and then fails when either flag is false, for CI that requires full coverage.
+The Windows script and the Linux/macOS CMake build run it automatically. Linux release packaging runs it again after
+`objcopy` splits `gta_sa.debug`, so `build_id` belongs to the final stripped exe. macOS CI signs the app before
+regenerating the manifest with the dSYM, then adds the external manifest to the zip without changing the signed bundle;
+the universal job writes one manifest per slice beside the app.
+
 **Using it from a mod.** A mod reads the file of the build it's loaded into and adds the difference of bases. On
 Windows (an ASI or a DLL injected into gta_sa.exe):
 

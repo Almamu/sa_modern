@@ -192,11 +192,21 @@ jobs:
           app=build/macos/gtasa-pc.app
           dsymutil "$app/Contents/MacOS/gtasa-pc" -o "$RUNNER_TEMP/gtasa-pc.app.dSYM"
           dwarfdump --uuid "$app/Contents/MacOS/gtasa-pc" "$RUNNER_TEMP/gtasa-pc.app.dSYM"
+          # Sign first: game_manifest hashes the exact shipped executable.
+          # Its default output is beside the .app, outside the sealed resources.
+          codesign --force --sign - --timestamp=none "$app"
+          dwarf_tool=$(command -v llvm-dwarfdump || command -v dwarfdump)
+          python3 tools/game_manifest.py "$app/Contents/MacOS/gtasa-pc" \
+            --dsym "$RUNNER_TEMP/gtasa-pc.app.dSYM" --llvm-dwarfdump "$dwarf_tool" \
+            --source-revision "$(git rev-parse --short=12 HEAD)"
+          codesign --verify --deep --strict "$app"
           du -sh "$RUNNER_TEMP/gtasa-pc.app.dSYM"
           ditto -c -k --keepParent "$RUNNER_TEMP/gtasa-pc.app.dSYM" "$RUNNER_TEMP/gtasa-pc-${{ matrix.arch }}-dsym.zip"
 
       - name: Upload the .app
-        run: ditto -c -k --keepParent build/macos/gtasa-pc.app "$RUNNER_TEMP/gtasa-pc-${{ matrix.arch }}.zip"
+        run: |
+          ditto -c -k --keepParent build/macos/gtasa-pc.app "$RUNNER_TEMP/gtasa-pc-${{ matrix.arch }}.zip"
+          zip -q -j "$RUNNER_TEMP/gtasa-pc-${{ matrix.arch }}.zip" build/macos/gtasa-pc.modding.txt
       - uses: actions/upload-artifact@v4
         with:
           name: gtasa-pc-${{ matrix.arch }}
@@ -291,9 +301,23 @@ jobs:
           dsym_uuids=$(dwarfdump --uuid gtasa-pc.app.dSYM | awk '{print $2, $3}' | sort)
           echo "the .app's: $app_uuids"; echo "the dSYM's: $dsym_uuids"
           [ "$app_uuids" = "$dsym_uuids" ] || { echo "::error::the dSYM's UUIDs aren't the .app's"; exit 1; }
+      - name: The universal manifests
+        run: |
+          app="$RUNNER_TEMP/apps/gtasa-pc.app"
+          dsym="$RUNNER_TEMP/apps/gtasa-pc.app.dSYM"
+          dwarf_tool=$(command -v llvm-dwarfdump || command -v dwarfdump)
+          # make-universal.py has already signed the final app and executable.
+          # Keep both per-slice manifests beside the app, outside its resources.
+          for arch in arm64 x86_64; do
+            python3 tools/game_manifest.py "$app/Contents/MacOS/gtasa-pc" --arch "$arch" \
+              --dsym "$dsym" --llvm-dwarfdump "$dwarf_tool" --source-revision "$(git rev-parse --short=12 HEAD)"
+          done
+          codesign --verify --deep --strict "$app"
       - name: Upload the universal .app
         run: |
           ditto -c -k --keepParent "$RUNNER_TEMP/apps/gtasa-pc.app" "$RUNNER_TEMP/gtasa-pc-universal.zip"
+          zip -q -j "$RUNNER_TEMP/gtasa-pc-universal.zip" \
+            "$RUNNER_TEMP/apps/gtasa-pc.arm64.modding.txt" "$RUNNER_TEMP/apps/gtasa-pc.x86-64.modding.txt"
           ditto -c -k --keepParent "$RUNNER_TEMP/apps/gtasa-pc.app.dSYM" "$RUNNER_TEMP/gtasa-pc-universal-dsym.zip"
       - uses: actions/upload-artifact@v4
         with:
