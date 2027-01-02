@@ -20,7 +20,8 @@ import sys
 def is_macho(path):
     with open(path, "rb") as f:
         magic = f.read(4)
-    return magic in (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
+    return magic in (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe",
+                     b"\xbe\xba\xfe\xca", b"\xca\xfe\xba\xbf", b"\xbf\xba\xfe\xca")
 
 
 def macho_files(app):
@@ -48,6 +49,12 @@ def main():
     if os.path.exists(out):
         shutil.rmtree(out)
     shutil.copytree(arm64, out, symlinks=True)
+    # A single-architecture manifest is not valid for the new fat executable.
+    # The universal workflow writes one manifest per selected slice afterward.
+    for folder, _, names in os.walk(out):
+        for name in names:
+            if name.endswith(".modding.txt"):
+                os.remove(os.path.join(folder, name))
     for relative in sorted(arm64_files & x86_64_files):
         subprocess.run(["lipo", "-create", os.path.join(arm64, relative), os.path.join(x86_64, relative),
                         "-output", os.path.join(out, relative)], check=True)

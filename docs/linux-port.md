@@ -3317,6 +3317,10 @@ TSAN_OPTIONS="suppressions=port/linux/tests/tsan.supp halt_on_error=0 history_si
 
 ## Modding: the symbols file
 
+The same POST_BUILD also writes `gta_sa.modding.txt`, the SDK's proposed v1 manifest with RVAs, ABI data and any
+layouts available from DWARF. It is independent of the smaller symbols file below; see [the modding guide](../README.md#the-sdk-game-manifest)
+for the command and completeness flags. Release packaging regenerates it with `gta_sa.debug` after stripping.
+
 Each link of `gta_sa` writes `gta_sa.symbols.txt` next to it (a POST_BUILD step running `tools/linksymbols.py` on the
 ELF, #4750): every FUNC and OBJECT symbol its symbol table defines, one `address name` line each (a readable name
 after a tab when llvm-cxxfilt is there), under a line naming the build:
@@ -3847,6 +3851,7 @@ shell's binary cache, none of them in the tree.
 | zlib, libpng, libjpeg | already in the tree from their original releases (#2745) | yes | zlib / libpng / IJG | none (built from `thirdparty/`) |
 | RenderWare 3.6's public headers | rwcore.h, rpworld.h ... | its own RWMBR headers | sa_modern's own (`src/RenderWare/include`, since 2026-12-07; the SDK's before) | none: in the tree |
 | CMake ≥ 3.16, Python 3 | the build and its reports | — | BSD-3 / PSF | everywhere |
+| LLVM (`llvm-dwarfdump`, `llvm-pdbutil`) | optional SDK game-manifest layouts; Apple's `dwarfdump` also works | — | Apache-2.0 | Debian/Ubuntu `llvm`; Fedora `llvm`; Arch `llvm`; Nix `llvmPackages.llvm` |
 | Vulkan loader and Vulkan-Headers; shaderc (glslang) only for `tools/vkspirv.py`'s table and, loaded at run time, for a shader the table lacks (#5663); Mesa's lavapipe for tests | the Vulkan renderer (`GTASA_PORT_VULKAN`, #4687) | no | Apache-2.0 / MIT | `libvulkan-dev:i386 libshaderc-dev:i386` + `mesa-vulkan-drivers:i386`; Arch `lib32-vulkan-icd-loader vulkan-headers shaderc lib32-vulkan-swrast`; Nix `pkgsi686Linux.vulkan-loader vulkan-headers shaderc` (the user's OK, 2026-12-01, #4683; not the validation layers) |
 | (testing only) Xvfb, xdotool, xwininfo, xprop | `port/linux/tools/xvfb-check.py`: the SDL2 build on a virtual display | — | MIT | `xvfb xdotool x11-utils`; Nix: the shell's `--arg withXvfb true` |
 
@@ -3858,7 +3863,7 @@ The user approved SDL2, GLES2/EGL (Mesa, libglvnd), OpenAL Soft, libogg/libvorbi
 nix-shell nix/linux-port-shell.nix
 # Debian / Ubuntu
 sudo dpkg --add-architecture i386 && sudo apt update
-sudo apt install gcc-multilib g++-multilib clang cmake pkg-config libsdl2-dev:i386 libgles2:i386 libegl1:i386 \
+sudo apt install gcc-multilib g++-multilib clang llvm cmake pkg-config libsdl2-dev:i386 libgles2:i386 libegl1:i386 \
   libgl1-mesa-dri:i386 libopenal-dev:i386 libvorbis-dev:i386 libogg-dev:i386 libavcodec-dev:i386 libavformat-dev:i386 \
   libswscale-dev:i386
 sudo apt install libvulkan-dev:i386 mesa-vulkan-drivers:i386   # the Vulkan renderer (optional; shaderc isn't needed)
@@ -3866,10 +3871,10 @@ export CC=clang CXX=clang++ PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:
 # Debian / Ubuntu, x86-64 (-DGTASA_PORT_ARCH=x86_64): the same packages without :i386, g++ for gcc-multilib and
 # g++-multilib, and no PKG_CONFIG_LIBDIR
 # Fedora
-sudo dnf install glibc-devel.i686 libstdc++-devel.i686 clang cmake SDL2-devel.i686 mesa-libGLES-devel.i686 \
+sudo dnf install glibc-devel.i686 libstdc++-devel.i686 clang llvm cmake SDL2-devel.i686 mesa-libGLES-devel.i686 \
   mesa-libEGL-devel.i686 openal-soft-devel.i686 libvorbis-devel.i686 libogg-devel.i686
 # Arch ([multilib] enabled)
-sudo pacman -S lib32-glibc lib32-gcc-libs clang cmake lib32-sdl2-compat lib32-mesa lib32-libglvnd lib32-openal \
+sudo pacman -S lib32-glibc lib32-gcc-libs clang llvm cmake lib32-sdl2-compat lib32-mesa lib32-libglvnd lib32-openal \
   lib32-libvorbis lib32-libogg lib32-ffmpeg
 ```
 

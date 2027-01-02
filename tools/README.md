@@ -23,6 +23,11 @@ everything those import or run in turn. Besides these the Windows builds need Py
 | `project.py` | Reads the Visual Studio projects, `ide/vs2025/*.vcxproj`: every unit and its settings (`--units`) |
 | `libsource.py` | zlib, libpng and libjpeg from their releases in `thirdparty/`; writes the patched copies in `thirdparty/prepared/` (`--check`) |
 | `linksymbols.py` | Each build's symbols file next to its exe, `address name` lines from its own map or ELF (`build/windows-*/gta_sa.symbols.txt`, the Linux port's `gta_sa.symbols.txt`) (#4750) |
+| `game_manifest.py` | The SDK's proposed v1 `gta_sa.modding.txt` beside each exe: ABI, RVAs, symbols and, when available, PDB/DWARF types, functions, vtables and globals; `--require-complete` makes incomplete output a CI error |
+| `game_manifest_image.py` | PE, ELF and Mach-O identity and unfiltered linker-symbol collection for the manifest, including RVA conversion and PE section reads |
+| `game_manifest_debug.py` | The optional PDB/DWARF backend interface, LLVM tool discovery and degradation when debug information is unavailable |
+| `game_manifest_pdb.py` | CodeView/PDB types, fields, functions, globals and MSVC vtable records from `llvm-pdbutil` |
+| `game_manifest_dwarf.py` | DWARF types, fields, functions, globals and Itanium vtable records from `llvm-dwarfdump` |
 
 ## Working on the code
 
@@ -57,4 +62,5 @@ everything those import or run in turn. Besides these the Windows builds need Py
 | `font-metrics.py` | The text's faces measured (#5865, docs/fonts.md): each face's traced cap height and baseline from `fonts.txd`, its base fonts' em and the stretch that fits them to `fonts.dat`'s widths, and how far their advances are after the fit; `--strip` draws both sources side by side; needs Pillow and freetype-py |
 | `gxt.py` | The game's GXT texts: `decompile` a PC `.gxt` into one UTF-8 source per table, `compile` / `build` them back (byte for byte for PC 1.0's), `hash` a key's name; written from `src/Game/Text` |
 | `test_gxt.py` | `gxt.py`'s tests (`python3 -m unittest discover -s tools -p test_gxt.py`; the real files' round trip only with `deps/game/text`) |
+| `test_game_manifest.py` | The manifest renderer, parser and optional real-DWARF integration tests (`python3 -m unittest -v tools/test_game_manifest.py`) |
 | `release-notes.py` | A release's notes from git's history and `gh`: the fixes, the script fixes (`scm/sources`' commits after its base), the data fixes (`datafiles/sources`' after its base), the ports' changes, the build's and tools' since the previous tag, each with its pull request |

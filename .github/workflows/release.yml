@@ -178,7 +178,7 @@ jobs:
           "$dumpbin" -nologo -dependents "$out/gta_sa.exe" | grep -i '\.dll' | sort -u
           dir="$RUNNER_TEMP/$NAME"
           mkdir -p "$dir/licences"
-          cp "$out/gta_sa.exe" "$out/gta_sa.pdb" "$out/gta_sa.symbols.txt" "$out"/*.dll "$dir/"
+          cp "$out/gta_sa.exe" "$out/gta_sa.pdb" "$out/gta_sa.symbols.txt" "$out/gta_sa.modding.txt" "$out"/*.dll "$dir/"
           cp "$libs/openal-soft/COPYING" "$dir/licences/OpenAL-Soft-COPYING.txt"
           cp "$libs/openal-soft/LICENSE-pffft" "$dir/licences/OpenAL-Soft-LICENSE-pffft.txt"
           # FFmpeg's package (libFFmpeg-lite.lgpl2.native) has no licence file: FFmpeg 8.1.3's and those of the MinGW
@@ -255,7 +255,7 @@ jobs:
           fi
           apt-get update -q
           apt-get install -y -q curl ca-certificates unzip file xz-utils xvfb binutils
-          apt-get install -y -q $compiler clang cmake pkg-config libsdl2-dev$a libgles-dev$a \
+          apt-get install -y -q $compiler clang llvm cmake pkg-config libsdl2-dev$a libgles-dev$a \
             libegl-dev$a libgl1-mesa-dri$a libopenal-dev$a libvorbis-dev$a libogg-dev$a \
             libavcodec-dev$a libavformat-dev$a libswscale-dev$a \
             libvulkan-dev$a mesa-vulkan-drivers$a
@@ -289,6 +289,10 @@ jobs:
           cd "$dir"
           objcopy --only-keep-debug --compress-debug-sections=zlib gta_sa gta_sa.debug
           objcopy --strip-debug --add-gnu-debuglink=gta_sa.debug gta_sa
+          # Hash and describe the final stripped exe, while reading layouts
+          # from the matching debug file before it moves to the debug artifact.
+          python3 "$GITHUB_WORKSPACE/tools/game_manifest.py" "$dir/gta_sa" \
+            --debug "$dir/gta_sa.debug" --source-revision "$(git -C "$GITHUB_WORKSPACE" rev-parse --short=12 HEAD)"
           mv gta_sa.debug "$RUNNER_TEMP/debug/$NAME/"
           cp "$GITHUB_WORKSPACE/.github/release/linux.txt" README.txt
           cp -r "$GITHUB_WORKSPACE/scm-artifact/." .  # data/ (the scripts, the data files with fixes), text/, models/, fonts/, licences/
@@ -384,7 +388,7 @@ jobs:
           echo "MACOS_ASSET=macos-$mac" >> "$GITHUB_ENV"
           cp "$RUNNER_TEMP/macos/gtasa-pc-$mac.zip" "dist/gtasa-pc-$VERSION-macos-$mac.zip"
           cp "$RUNNER_TEMP/macos/gtasa-pc-$mac-dsym.zip" "dist/gtasa-pc-$VERSION-macos-$mac-debug.zip"
-          # the scripts and the data files beside the .app (macos-port.yml's zip is the .app alone)
+          # the scripts and the data files beside the .app (the zip also carries its external manifest)
           (cd "$RUNNER_TEMP/scm" && zip -qr9 "$GITHUB_WORKSPACE/dist/gtasa-pc-$VERSION-macos-$mac.zip" .)
           expected="windows-x86.zip windows-x64.zip macos-$mac.zip macos-$mac-debug.zip"
           for arch in x86-64 i386 aarch64; do expected="$expected linux-$arch.tar.xz linux-$arch-debug.tar.xz"; done

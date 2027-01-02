@@ -82,7 +82,7 @@ parallel. Then:
   `d3dx9`, `OpenAL32`, FFmpeg's four, `SDL2`) and MSBuild's default ones, the static C runtime, `d3d9.dll`,
   `dinput8.dll` and `SDL2.dll` delay-loaded, `/DEBUG` for the PDB and `/MAP` for the symbols file (`tools/linksymbols.py`).
 
-The output is `build/windows-<arch>/`: `gta_sa.exe`, `gta_sa.pdb`, `gta_sa.symbols.txt`, `gta_sa.map`, the DLLs it
+The output is `build/windows-<arch>/`: `gta_sa.exe`, `gta_sa.pdb`, `gta_sa.symbols.txt`, `gta_sa.modding.txt`, `gta_sa.map`, the DLLs it
 loads (`D3DX9_43.dll`, `OpenAL32.dll`, FFmpeg's, `SDL2.dll`), `report.tsv` (each unit's result) and `link.log`. Copy the exe and the
 DLLs into the game's folder to play.
 
@@ -95,7 +95,8 @@ compiles and links them itself: no Python, no build events, nothing generated; t
 to the exe (Copy file items), in `build/ide/vs2025/<platform>/`. It has the three renderers, as the release does: the
 `rwmbr`, `rq_gles2` and `rq_vulkan` projects and the D3D9 units' items carry each set's prefix (above), and MSBuild's
 MASM customization assembles the dispatcher. The debugger's working folder is `build/game` (set your game's folder in
-the project's Debugging properties, or link it there).
+the project's Debugging properties, or link it there). The IDE build itself does not run Python; after it links,
+run `python3 tools/game_manifest.py build/ide/vs2025/<platform>/gta_sa.exe` to add the optional SDK manifest.
 
 `tools/windows.py` reads the same files, so a unit added to any of the projects is built both ways. RWMBR's units are
 listed in the projects one by one (CMake globs them on Linux): a file added to `port/linux/renderer` goes into

@@ -721,6 +721,14 @@ target_include_directories(gtasa_renderware PRIVATE ${ROOT}/thirdparty/gtasamf/i
 target_link_libraries(gta_sa PRIVATE gtasa_port_flags gtasa_glad pthread m ${CMAKE_DL_LIBS})
 if(APPLE)
   include(${ROOT}/port/macos/bundle.cmake)
+  # bundle-dylibs.py has made the final executable and app signatures.  The
+  # default output is beside the .app, not in its sealed resources, so hashing
+  # it cannot invalidate either signature.  CI regenerates it with the dSYM.
+  add_custom_command(TARGET gta_sa POST_BUILD
+    COMMAND ${Python3_EXECUTABLE} ${ROOT}/tools/game_manifest.py $<TARGET_FILE:gta_sa>
+            --source-revision "${GTASA_REVISION}"
+    COMMENT "the SDK game manifest (beside the signed .app)"
+    VERBATIM)
   if(SDL2_FOUND)
     target_link_libraries(gta_sa PRIVATE "-framework AppKit")
   endif()
@@ -730,6 +738,14 @@ endif()
 if(NOT APPLE)
   add_custom_command(TARGET gta_sa POST_BUILD
     COMMAND ${Python3_EXECUTABLE} ${ROOT}/tools/linksymbols.py $<TARGET_FILE:gta_sa>
+    VERBATIM)
+  # The local build still has its DWARF.  Release packaging regenerates the
+  # manifest after objcopy splits gta_sa.debug, so its build_id names the final
+  # stripped executable rather than the pre-strip bytes.
+  add_custom_command(TARGET gta_sa POST_BUILD
+    COMMAND ${Python3_EXECUTABLE} ${ROOT}/tools/game_manifest.py $<TARGET_FILE:gta_sa>
+            --source-revision "${GTASA_REVISION}"
+    COMMENT "the SDK game manifest"
     VERBATIM)
 endif()
 if(SDL2_FOUND)

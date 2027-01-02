@@ -90,6 +90,7 @@ For the source lines, check out the release's tag and tell gdb where it is:
 `set substitute-path /__w/sa_modern/sa_modern /path/to/the/checkout`.
 
 gta_sa.symbols.txt lists every function's and variable's address, for a modding framework.
+gta_sa.modding.txt is the SDK's v1 manifest with RVAs, ABI data and any available type, function, vtable and global layouts.
 
 Text: every glyph is drawn at the size it's shown, sharp at any resolution. The characters of PC's own
 font are traced from your models/fonts.txd when the game starts, so they look as they always did,
