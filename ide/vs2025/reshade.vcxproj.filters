@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="ReShade">
+      <UniqueIdentifier>{bcaa3dd4-a4b0-5ae8-bf43-d338142a690c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ReShade\d3d11">
+      <UniqueIdentifier>{93e84256-bc81-5f84-a39c-f6d80721a9d6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ReShade\d3d12">
+      <UniqueIdentifier>{581c3d1c-14a2-52f8-94d7-affeb3c1996f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ReShade\deps">
+      <UniqueIdentifier>{42bc706e-afad-5cda-a1f0-945821850d82}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ReShade\vulkan">
+      <UniqueIdentifier>{8a874369-4b8e-5220-baf9-67fc74fc680a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="host">
+      <UniqueIdentifier>{c52f83e7-ff24-50a4-b942-7840c80a9210}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\thirdparty\prepared\reshade-6.9.1\source\addon.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\prepared\reshade-6.9.1\source\addon_manager.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\prepared\reshade-6.9.1\source\ini_file.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\prepared\reshade-6.9.1\source\runtime.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\runtime_api.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\runtime_gui.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\runtime_manager.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\prepared\reshade-6.9.1\source\state_block.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\platform_utils_windows.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_code_editor.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_widgets.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_18600.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_18971.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19000.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19040.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19180.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19191.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19222.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19250.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19310.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_codegen_dxbc.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_codegen_glsl.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_codegen_hlsl.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_codegen_spirv.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_expression.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_lexer.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_parser_exp.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_parser_stmt.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_preprocessor.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_symbol_table.cpp">
+      <Filter>ReShade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_extensions.cpp">
+      <Filter>ReShade\d3d11</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_impl_command_list.cpp">
+      <Filter>ReShade\d3d11</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_impl_command_queue.cpp">
+      <Filter>ReShade\d3d11</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_impl_device.cpp">
+      <Filter>ReShade\d3d11</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_impl_state_block.cpp">
+      <Filter>ReShade\d3d11</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_impl_swapchain.cpp">
+      <Filter>ReShade\d3d11</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_impl_type_convert.cpp">
+      <Filter>ReShade\d3d11</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d12\d3d12_impl_command_list.cpp">
+      <Filter>ReShade\d3d12</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d12\d3d12_impl_command_list_immediate.cpp">
+      <Filter>ReShade\d3d12</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d12\d3d12_impl_command_queue.cpp">
+      <Filter>ReShade\d3d12</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d12\d3d12_impl_device.cpp">
+      <Filter>ReShade\d3d12</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d12\d3d12_impl_swapchain.cpp">
+      <Filter>ReShade\d3d12</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d12\d3d12_impl_type_convert.cpp">
+      <Filter>ReShade\d3d12</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\vulkan\vulkan_impl_command_list.cpp">
+      <Filter>ReShade\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\vulkan\vulkan_impl_command_list_immediate.cpp">
+      <Filter>ReShade\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\vulkan\vulkan_impl_command_queue.cpp">
+      <Filter>ReShade\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\vulkan\vulkan_impl_device.cpp">
+      <Filter>ReShade\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\vulkan\vulkan_impl_swapchain.cpp">
+      <Filter>ReShade\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\vulkan\vulkan_impl_type_convert.cpp">
+      <Filter>ReShade\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1-glad\src\vulkan.c">
+      <Filter>ReShade\deps</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\imgui\imgui.cpp">
+      <Filter>ReShade\deps</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\imgui\imgui_draw.cpp">
+      <Filter>ReShade\deps</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\imgui\imgui_tables.cpp">
+      <Filter>ReShade\deps</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\imgui\imgui_widgets.cpp">
+      <Filter>ReShade\deps</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\imgui_config.cpp">
+      <Filter>ReShade\deps</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\stb_impl.c">
+      <Filter>ReShade\deps</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\fpng\src\fpng.cpp">
+      <Filter>ReShade\deps</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\jxl_simple_lossless\simple_lossless.cc">
+      <Filter>ReShade\deps</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\examples\15-effect_runtime_sync\runtime_sync_addon.cpp">
+      <Filter>ReShade\deps</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\port\linux\reshade\reshade_host.cpp">
+      <Filter>host</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\port\linux\reshade\reshade_vulkan.cpp">
+      <Filter>host</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\port\linux\reshade\reshade_d3d11.cpp">
+      <Filter>host</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\port\linux\reshade\reshade_d3d12.cpp">
+      <Filter>host</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\port\windows\reshade\reshade_resources.cpp">
+      <Filter>host</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

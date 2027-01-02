@@ -74,11 +74,13 @@ upstream's, and `tools/vendor-thirdparty.py` checks them against the tarball.
 |---|---|---|---|
 | lunasvg 3.5.0, with plutovg 1.3.1 | `thirdparty/lunasvg-3.5.0` | sammycage/lunasvg `v3.5.0`, GitHub's tag archive (plutovg in its `plutovg/`) | MIT, both; plutovg's `plutovg-ft-*` files under the FreeType License (`plutovg/source/FTL.TXT`) |
 
-## ReShade, for the Linux port's Vulkan renderer
+## ReShade, for the Linux port's Vulkan renderer and the Windows exes
 
 ReShade (embedded, #6241, [reshade.md](reshade.md)): ReShade 6.9.1's runtime, overlay, add-on manager, effect compiler
 and Vulkan and OpenGL backends, compiled by `port/linux/reshade/reshade.cmake` into the Linux x86-64 port, with no
-hook (no MinHook) and the port's own Win32 names. Each folder's `VENDOR.md` gives its commits, archives and sha256s;
+hook (no MinHook) and the port's own Win32 names; and its runtime, overlay, add-on manager, effect compiler and
+Direct3D 11, Direct3D 12 and Vulkan backends, compiled by `ide/vs2025/reshade.vcxproj` into the Windows exes (its
+ImGui and stb names its own, `port/windows/reshade/`, tools/reshadewin.py's). Each folder's `VENDOR.md` gives its commits, archives and sha256s;
 the files are byte for byte upstream's, and `tools/vendor-thirdparty.py` checks them against the archives (ReShade's
 and each submodule's, into its `deps/` folder). Our changes are `thirdparty/patches/reshade-6.9.1/`'s eight patches,
 which `tools/libsource.py` applies into `thirdparty/prepared/reshade-6.9.1/` (only the files they change, and
@@ -96,6 +98,7 @@ warnings are its own (`-w`, as the other libraries'); the host's files take the 
 | fpng | `deps/fpng` | richgel999/fpng `92579654` | public domain (Unlicense) |
 | libjxl's simple lossless encoder | `deps/jxl_simple_lossless` | kampidh/simple-lossless-encoder `8dc970fc` | BSD-3-Clause (and libjxl's `PATENTS`) |
 | Fork Awesome (the overlay's icons) | `res/fonts/forkawesome.*` | in ReShade | SIL OFL 1.1 |
+| DirectX-Headers (the Agility SDK's `d3d12.h`) | `deps/d3d12` | microsoft/DirectX-Headers `4f308ef5` | MIT |
 | glad's loader (generated) | `thirdparty/reshade-6.9.1-glad` | crosire/glad `598a6360`, Vulkan-Headers `v1.4.357`'s `vk.xml` | public domain / WTFPL / CC0 (glad's output); Apache-2.0 OR MIT (`vk.xml`), MIT (`khrplatform.h`) |
 
 `res/version.h`, which upstream writes with PowerShell, is written by `reshade.cmake` ("6.9.1 UNOFFICIAL", as

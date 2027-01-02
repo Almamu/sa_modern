@@ -348,6 +348,16 @@ static void glad_vk_load_VK_EXT_extended_dynamic_state3(GladVulkanContext *conte
     context->CmdSetViewportSwizzleNV = (PFN_vkCmdSetViewportSwizzleNV) load(userptr, "vkCmdSetViewportSwizzleNV");
     context->CmdSetViewportWScalingEnableNV = (PFN_vkCmdSetViewportWScalingEnableNV) load(userptr, "vkCmdSetViewportWScalingEnableNV");
 }
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+static void glad_vk_load_VK_EXT_full_screen_exclusive(GladVulkanContext *context, GLADuserptrloadfunc load, void* userptr) {
+    if(!context->EXT_full_screen_exclusive) return;
+    context->AcquireFullScreenExclusiveModeEXT = (PFN_vkAcquireFullScreenExclusiveModeEXT) load(userptr, "vkAcquireFullScreenExclusiveModeEXT");
+    context->GetDeviceGroupSurfacePresentModes2EXT = (PFN_vkGetDeviceGroupSurfacePresentModes2EXT) load(userptr, "vkGetDeviceGroupSurfacePresentModes2EXT");
+    context->GetPhysicalDeviceSurfacePresentModes2EXT = (PFN_vkGetPhysicalDeviceSurfacePresentModes2EXT) load(userptr, "vkGetPhysicalDeviceSurfacePresentModes2EXT");
+    context->ReleaseFullScreenExclusiveModeEXT = (PFN_vkReleaseFullScreenExclusiveModeEXT) load(userptr, "vkReleaseFullScreenExclusiveModeEXT");
+}
+
+#endif
 static void glad_vk_load_VK_EXT_host_query_reset(GladVulkanContext *context, GLADuserptrloadfunc load, void* userptr) {
     if(!context->EXT_host_query_reset) return;
     context->ResetQueryPoolEXT = (PFN_vkResetQueryPoolEXT) load(userptr, "vkResetQueryPoolEXT");
@@ -472,6 +482,22 @@ static void glad_vk_load_VK_KHR_external_memory_capabilities(GladVulkanContext *
     if(!context->KHR_external_memory_capabilities) return;
     context->GetPhysicalDeviceExternalBufferPropertiesKHR = (PFN_vkGetPhysicalDeviceExternalBufferPropertiesKHR) load(userptr, "vkGetPhysicalDeviceExternalBufferPropertiesKHR");
 }
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+static void glad_vk_load_VK_KHR_external_memory_win32(GladVulkanContext *context, GLADuserptrloadfunc load, void* userptr) {
+    if(!context->KHR_external_memory_win32) return;
+    context->GetMemoryWin32HandleKHR = (PFN_vkGetMemoryWin32HandleKHR) load(userptr, "vkGetMemoryWin32HandleKHR");
+    context->GetMemoryWin32HandlePropertiesKHR = (PFN_vkGetMemoryWin32HandlePropertiesKHR) load(userptr, "vkGetMemoryWin32HandlePropertiesKHR");
+}
+
+#endif
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+static void glad_vk_load_VK_KHR_external_semaphore_win32(GladVulkanContext *context, GLADuserptrloadfunc load, void* userptr) {
+    if(!context->KHR_external_semaphore_win32) return;
+    context->GetSemaphoreWin32HandleKHR = (PFN_vkGetSemaphoreWin32HandleKHR) load(userptr, "vkGetSemaphoreWin32HandleKHR");
+    context->ImportSemaphoreWin32HandleKHR = (PFN_vkImportSemaphoreWin32HandleKHR) load(userptr, "vkImportSemaphoreWin32HandleKHR");
+}
+
+#endif
 static void glad_vk_load_VK_KHR_get_memory_requirements2(GladVulkanContext *context, GLADuserptrloadfunc load, void* userptr) {
     if(!context->KHR_get_memory_requirements2) return;
     context->GetBufferMemoryRequirements2KHR = (PFN_vkGetBufferMemoryRequirements2KHR) load(userptr, "vkGetBufferMemoryRequirements2KHR");
@@ -567,6 +593,14 @@ static void glad_vk_load_VK_KHR_timeline_semaphore(GladVulkanContext *context, G
     context->SignalSemaphoreKHR = (PFN_vkSignalSemaphoreKHR) load(userptr, "vkSignalSemaphoreKHR");
     context->WaitSemaphoresKHR = (PFN_vkWaitSemaphoresKHR) load(userptr, "vkWaitSemaphoresKHR");
 }
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+static void glad_vk_load_VK_KHR_win32_surface(GladVulkanContext *context, GLADuserptrloadfunc load, void* userptr) {
+    if(!context->KHR_win32_surface) return;
+    context->CreateWin32SurfaceKHR = (PFN_vkCreateWin32SurfaceKHR) load(userptr, "vkCreateWin32SurfaceKHR");
+    context->GetPhysicalDeviceWin32PresentationSupportKHR = (PFN_vkGetPhysicalDeviceWin32PresentationSupportKHR) load(userptr, "vkGetPhysicalDeviceWin32PresentationSupportKHR");
+}
+
+#endif
 
 
 
@@ -704,6 +738,10 @@ static int glad_vk_find_extensions_vulkan(GladVulkanContext *context, VkPhysical
     context->EXT_extended_dynamic_state = glad_vk_has_extension("VK_EXT_extended_dynamic_state", extension_count, extensions);
     context->EXT_extended_dynamic_state2 = glad_vk_has_extension("VK_EXT_extended_dynamic_state2", extension_count, extensions);
     context->EXT_extended_dynamic_state3 = glad_vk_has_extension("VK_EXT_extended_dynamic_state3", extension_count, extensions);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    context->EXT_full_screen_exclusive = glad_vk_has_extension("VK_EXT_full_screen_exclusive", extension_count, extensions);
+
+#endif
     context->EXT_graphics_pipeline_library = glad_vk_has_extension("VK_EXT_graphics_pipeline_library", extension_count, extensions);
     context->EXT_host_query_reset = glad_vk_has_extension("VK_EXT_host_query_reset", extension_count, extensions);
     context->EXT_index_type_uint8 = glad_vk_has_extension("VK_EXT_index_type_uint8", extension_count, extensions);
@@ -728,6 +766,14 @@ static int glad_vk_find_extensions_vulkan(GladVulkanContext *context, VkPhysical
     context->KHR_draw_indirect_count = glad_vk_has_extension("VK_KHR_draw_indirect_count", extension_count, extensions);
     context->KHR_dynamic_rendering = glad_vk_has_extension("VK_KHR_dynamic_rendering", extension_count, extensions);
     context->KHR_external_memory_capabilities = glad_vk_has_extension("VK_KHR_external_memory_capabilities", extension_count, extensions);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    context->KHR_external_memory_win32 = glad_vk_has_extension("VK_KHR_external_memory_win32", extension_count, extensions);
+
+#endif
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    context->KHR_external_semaphore_win32 = glad_vk_has_extension("VK_KHR_external_semaphore_win32", extension_count, extensions);
+
+#endif
     context->KHR_format_feature_flags2 = glad_vk_has_extension("VK_KHR_format_feature_flags2", extension_count, extensions);
     context->KHR_get_memory_requirements2 = glad_vk_has_extension("VK_KHR_get_memory_requirements2", extension_count, extensions);
     context->KHR_get_physical_device_properties2 = glad_vk_has_extension("VK_KHR_get_physical_device_properties2", extension_count, extensions);
@@ -750,6 +796,10 @@ static int glad_vk_find_extensions_vulkan(GladVulkanContext *context, VkPhysical
     context->KHR_swapchain_mutable_format = glad_vk_has_extension("VK_KHR_swapchain_mutable_format", extension_count, extensions);
     context->KHR_synchronization2 = glad_vk_has_extension("VK_KHR_synchronization2", extension_count, extensions);
     context->KHR_timeline_semaphore = glad_vk_has_extension("VK_KHR_timeline_semaphore", extension_count, extensions);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    context->KHR_win32_surface = glad_vk_has_extension("VK_KHR_win32_surface", extension_count, extensions);
+
+#endif
     context->NV_present_metering = glad_vk_has_extension("VK_NV_present_metering", extension_count, extensions);
 
     GLAD_UNUSED(&glad_vk_has_extension);
@@ -815,6 +865,10 @@ int gladLoadVulkanContextUserPtr(GladVulkanContext *context, VkPhysicalDevice ph
     glad_vk_load_VK_EXT_extended_dynamic_state(context, load, userptr);
     glad_vk_load_VK_EXT_extended_dynamic_state2(context, load, userptr);
     glad_vk_load_VK_EXT_extended_dynamic_state3(context, load, userptr);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    glad_vk_load_VK_EXT_full_screen_exclusive(context, load, userptr);
+
+#endif
     glad_vk_load_VK_EXT_host_query_reset(context, load, userptr);
     glad_vk_load_VK_EXT_mesh_shader(context, load, userptr);
     glad_vk_load_VK_EXT_multi_draw(context, load, userptr);
@@ -833,6 +887,14 @@ int gladLoadVulkanContextUserPtr(GladVulkanContext *context, VkPhysicalDevice ph
     glad_vk_load_VK_KHR_draw_indirect_count(context, load, userptr);
     glad_vk_load_VK_KHR_dynamic_rendering(context, load, userptr);
     glad_vk_load_VK_KHR_external_memory_capabilities(context, load, userptr);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    glad_vk_load_VK_KHR_external_memory_win32(context, load, userptr);
+
+#endif
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    glad_vk_load_VK_KHR_external_semaphore_win32(context, load, userptr);
+
+#endif
     glad_vk_load_VK_KHR_get_memory_requirements2(context, load, userptr);
     glad_vk_load_VK_KHR_get_physical_device_properties2(context, load, userptr);
     glad_vk_load_VK_KHR_maintenance10(context, load, userptr);
@@ -847,6 +909,10 @@ int gladLoadVulkanContextUserPtr(GladVulkanContext *context, VkPhysicalDevice ph
     glad_vk_load_VK_KHR_swapchain_maintenance1(context, load, userptr);
     glad_vk_load_VK_KHR_synchronization2(context, load, userptr);
     glad_vk_load_VK_KHR_timeline_semaphore(context, load, userptr);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    glad_vk_load_VK_KHR_win32_surface(context, load, userptr);
+
+#endif
 
 
     return version;

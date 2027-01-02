@@ -119,10 +119,14 @@ void ReShadeSetConfigArray(void *, reshade::api::effect_runtime *runtime, const 
 }
 
 #ifdef _WIN32
+#ifndef RESHADE_EMBED_NO_D3D9
 #include "d3d9/d3d9_impl_device.hpp"
 #include "d3d9/d3d9_impl_swapchain.hpp"
+#endif
+#ifndef RESHADE_EMBED_NO_D3D10
 #include "d3d10/d3d10_impl_device.hpp"
 #include "d3d10/d3d10_impl_swapchain.hpp"
+#endif
 #include "d3d11/d3d11_impl_device.hpp"
 #include "d3d11/d3d11_impl_device_context.hpp"
 #include "d3d11/d3d11_impl_swapchain.hpp"
@@ -146,6 +150,7 @@ bool ReShadeCreateEffectRuntime(reshade::api::device_api api, void *opaque_devic
 	switch (api)
 	{
 #ifdef _WIN32
+#ifndef RESHADE_EMBED_NO_D3D9
 	case reshade::api::device_api::d3d9:
 		{
 			com_ptr<IDirect3DDevice9> device;
@@ -160,6 +165,8 @@ bool ReShadeCreateEffectRuntime(reshade::api::device_api api, void *opaque_devic
 			graphics_queue_impl = device_impl;
 		}
 		break;
+#endif
+#ifndef RESHADE_EMBED_NO_D3D10
 	case reshade::api::device_api::d3d10:
 		{
 			com_ptr<ID3D10Device1> device;
@@ -174,6 +181,7 @@ bool ReShadeCreateEffectRuntime(reshade::api::device_api api, void *opaque_devic
 			graphics_queue_impl = device_impl;
 		}
 		break;
+#endif
 	case reshade::api::device_api::d3d11:
 		{
 			com_ptr<ID3D11Device> device;
@@ -263,14 +271,18 @@ void ReShadeDestroyEffectRuntime(reshade::api::effect_runtime *runtime)
 	switch (device->get_api())
 	{
 #ifdef _WIN32
+#ifndef RESHADE_EMBED_NO_D3D9
 	case reshade::api::device_api::d3d9:
 		delete static_cast<reshade::d3d9::swapchain_impl *>(swapchain);
 		delete static_cast<reshade::d3d9::device_impl *>(device);
 		break;
+#endif
+#ifndef RESHADE_EMBED_NO_D3D10
 	case reshade::api::device_api::d3d10:
 		delete static_cast<reshade::d3d10::swapchain_impl *>(swapchain);
 		delete static_cast<reshade::d3d10::device_impl *>(device);
 		break;
+#endif
 	case reshade::api::device_api::d3d11:
 		delete static_cast<reshade::d3d11::swapchain_impl *>(swapchain);
 		delete static_cast<reshade::d3d11::device_context_impl *>(graphics_queue);

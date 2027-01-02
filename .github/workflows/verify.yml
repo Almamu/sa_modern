@@ -229,6 +229,10 @@ jobs:
             echo "::error::port/windows/renderer/dx_dxbc_table.cpp isn't current: nix-shell nix/ci-shell.nix --run 'python3 tools/dxbc.py'"
             exit 1
           fi
+      # #6241: ReShade (embedded)'s committed sources for the Windows exes (port/windows/reshade): its ImGui and stb names
+      # made its own, res/version.h, and its resources with its shaders compiled by the same pinned d3dcompiler_47.dll
+      - name: ReShade's names and resources
+        run: nix-shell nix/ci-shell.nix --run 'python3 tools/reshadewin.py --check'
 
   windows:
     needs: changes

@@ -8,6 +8,9 @@ port/windows/renderer/vk_win32.cpp
 port/windows/renderer/render_sets.cpp
 port/windows/renderer/render_set_names.h
 port/windows/renderer/rq_backends.h
+port/windows/reshade/reshade_names.h
+port/windows/reshade/reshade_resources.cpp
+port/windows/reshade/version.h
 src/Game/Control/CheatKeys.h
 src/Game/Core/ModelIds.h
 src/Game/Core/PS2DiscFiles.h

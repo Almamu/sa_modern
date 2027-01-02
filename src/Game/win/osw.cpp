@@ -66,6 +66,9 @@
 #include "../SaveLoad/pcsave.h"
 #include "../Text/text.h"
 #include "gtasamf/embed.h"
+#if defined(GTASA_PORT_RESHADE)
+#include "../../../port/linux/reshade/reshade_host.h" // #6241: ReShade (embedded)'s overlay
+#endif
 #ifndef GTASA_VERSION
 #define GTASA_VERSION "unknown"
 #endif
@@ -3483,6 +3486,12 @@ RwBool psMouseGetState(PsMouseState *state) {
                 "PsMouseState is DIMOUSESTATE2's layout");
   if (DInput8_GetMouseState(&mouse) < 0)
     return FALSE;
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: while ReShade's overlay takes the mouse, the game sees it neither
+  // move nor click (MainWndProc gives the overlay the window's messages)
+  if (PortReShadeBlocksMouse())
+    memset(&mouse, 0, sizeof(mouse));
+#endif
   memcpy(state, &mouse, sizeof(*state));
   return TRUE;
 }
@@ -4345,6 +4354,23 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam,
   // (c9246c)
   static RwBool bWindowResized; // real name unknown: named from its use in
                                 // WM_SIZE (was unk_c9246c)
+
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: ReShade (embedded)'s overlay takes the window's messages first (as
+  // ReShade's hooks of GetMessage and PeekMessage would): its key
+  // ([Bindings] RESHADE_OVERLAY, by the game's name for the key), and the
+  // keyboard and the mouse while it has them, are kept from the game
+  if (PortReShadeActive()) {
+    unsigned gameKey = 0;
+    RsKeyCodes ck;
+    if ((message == WM_KEYDOWN || message == WM_SYSKEYDOWN) &&
+        gtaTranslateKey(&ck, lParam, (UINT)wParam))
+      gameKey = (unsigned)ck;
+    if (PortReShadeWindowMessage(window, message, (uintptr_t)wParam,
+                                 (intptr_t)lParam, gameKey))
+      return 0;
+  }
+#endif
 
   switch (message) {
   case WM_SIZE: {

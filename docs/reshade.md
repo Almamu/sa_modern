@@ -6,8 +6,9 @@ ReShade 6.9.1 by Patrick Mours (crosire), built from its source under its BSD-3-
 only says it's compatible with ReShade's effects, presets and add-ons: it isn't an official ReShade build, and
 neither ReShade nor its author endorse gtasa-pc.
 
-**Milestone 1 (this):** the Vulkan renderer on Linux x86-64. Off by default; the other renderers and platforms are
-built without it for now (below: *Other renderers*).
+**Milestone 1:** the Vulkan renderer on Linux x86-64. **Milestone 2:** the Windows exes (x86 and x64), on the
+Direct3D 11, Direct3D 12 and Vulkan renderers. Off by default; PC's Direct3D 9 driver, OpenGL and macOS don't have it
+yet (below: *Other renderers*).
 
 ## Turning it on
 
@@ -18,13 +19,14 @@ In `sa.ini` (the user folder's, [settings.md](settings.md)):
 ReShade=1
 ```
 
-and the Vulkan renderer (`[Display] Renderer=vulkan`, or the start-up window's choice). It's read at the start: a
+and a renderer that has it: Vulkan (Linux and Windows), Direct3D 11 or Direct3D 12 (Windows) (`[Display]
+Renderer=vulkan`, `d3d11`, `d3d12`, or the start-up window's choice). It's read at the start: a
 change takes effect at the next one. With `ReShade=0` (the default) nothing of ReShade is loaded, no add-on is looked
 for, the device is made as before and nothing in the frame costs anything: the renderer's few calls into it are behind
 one test each.
 
 The log says what it did: `reshade: ReShade (embedded) 6.9.1: settings in ...` and `reshade: ReShade (embedded) on the
-Vulkan device, N add-ons loaded`. ReShade's errors and warnings are in the ports' log too; all its messages are in
+Vulkan device, N add-ons loaded` (or `Direct3D 11`, `Direct3D 12`). ReShade's errors and warnings are in the ports' log too; all its messages are in
 `ReShade.log`, which its overlay's Log page shows.
 
 ## The overlay
@@ -38,6 +40,11 @@ window as in play). A key held down before the overlay opened still reaches the 
 is the window system's. Text typed goes to the overlay's text fields (SDL's text input). Pads aren't read by the
 overlay yet.
 
+On Windows the window's own messages feed it (osw.cpp's `MainWndProc` gives each to `PortReShadeWindowMessage`
+first, as ReShade's hooks of `GetMessage` and `PeekMessage` would read them): the keys as Windows' virtual-key codes
+(with the left and right Shift, Ctrl and Alt), `WM_CHAR`'s text, the mouse's position, buttons and wheel. While the
+overlay takes the mouse, DirectInput's mouse (the camera's) reads as still; the overlay draws its own cursor.
+
 ## Where the effects run
 
 - **Before the HUD.** The effects draw on the 3D scene with the game's own post effects (colour filter, heat haze,
@@ -47,8 +54,10 @@ overlay yet.
 - **The overlay on top**, on the window's image itself, as injected ReShade draws it. ReShade's screenshots
   (PrintScreen by default) are of that image: the effects, the HUD and, with its "Include overlay" option, the overlay.
 - **Depth.** The game hands the effects its depth buffer itself, as `DEPTH` (`update_texture_bindings`): a copy taken
-  before the post effects (the heat haze clears it), one sample (a multisampled one's first sample), upside down (the renderer's images keep GL's row order: copied as
-  it is, which is cheap).
+  before the post effects (the heat haze clears it), one sample (on Vulkan a multisampled one's first sample; on
+  Direct3D 11 and 12 a multisampled depth isn't given), upside down (the renderers' images keep GL's row order:
+  copied as it is, which is cheap). On Direct3D it's a D24S8 copy in an `R24G8_TYPELESS` texture, sampled through
+  its `R24_UNORM_X8_TYPELESS` view.
   ReShade's Generic Depth add-on isn't built in. Effects that ask `bufready_depth` are told it's there. The depth is
   the game's own, not linear and not reversed: `ReShade.fxh` takes depth reversed by default, so the default
   `ReShade.ini` sets `RESHADE_DEPTH_INPUT_IS_REVERSED=0` and `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN=1` in its global
@@ -59,7 +68,8 @@ overlay yet.
 ## Folders
 
 ReShade's own files are in the user folder's `reshade/` folder (`~/.local/share/gtasa-pc/reshade/`, or
-`$GTASA_USER_DIR/reshade/`): `ReShade.ini`, `ReShadePreset.ini`, `ReShade.log`, its effect cache (`cache/`) and its
+`$GTASA_USER_DIR/reshade/`; on Windows `<user folder>\reshade\`, the one the log's `user folder:` line names,
+or `%GTASA_USER_DIR%\reshade\`, which the Windows exes take too since #6241): `ReShade.ini`, `ReShadePreset.ini`, `ReShade.log`, its effect cache (`cache/`) and its
 screenshots (`screenshots/`). The first start with it on writes a `ReShade.ini` that points it at the game folder:
 
 | What | Default | `ReShade.ini` |
@@ -94,6 +104,16 @@ ReShade's add-on API (version 21, `include/reshade*.hpp`) is there in full (`RES
 from the add-on folder at the start, see the game's device, command lists and queue, its swapchain, its render targets
 and depth buffers, and the events below, and can draw their own settings in the overlay's Add-ons page.
 
+### Building an add-on for Windows
+
+As for ReShade: a DLL named `*.addon64` (x64) or `*.addon32` (x86), from the add-on's source and ReShade's
+`include/`, with ReShade's own project for it (upstream's examples' `.vcxproj`, MSVC). ReShade's API is exported by
+`gta_sa.exe` itself (`ReShadeRegisterAddon` and the rest, `RESHADE_API_LIBRARY_EXPORT`), which an add-on's
+`reshade::register_addon` finds as it finds ReShade's DLL, and the add-ons are loaded from the add-on folder with
+`LoadLibraryEx`, as upstream does. ReShade's example 01-fps_limit, built by its own `fps_limit.vcxproj` unchanged
+(Release, x64 or Win32), loads and shows its page in the overlay. Its `get_native()` handles are the renderer's
+`ID3D11Device`/`ID3D12Device`/`VkDevice` and their objects; `get_hwnd()` is the game's window.
+
 ### Building an add-on for Linux
 
 A Linux add-on is an ELF shared object named `*.addon` (or `*.addon64` for a 64-bit build), built from the add-on's
@@ -117,14 +137,17 @@ virtual-key codes; `get_native()` handles are Vulkan's; `get_hwnd()` is null.
 
 ### Add-on events
 
-From the game's Vulkan renderer (port/linux/reshade/reshade_vulkan.cpp, called from rq/vulkan):
+From the game's Vulkan renderer (port/linux/reshade/reshade_vulkan.cpp, called from rq/vulkan), and the same from
+Direct3D 11 (reshade_d3d11.cpp, rq/d3d11: the immediate context is the queue and the command list) and Direct3D 12
+(reshade_d3d12.cpp, rq/d3d12: the frames' command list):
 
 | Event | When |
 |---|---|
 | `init_device`, `destroy_device` | the device opened (after the add-ons load), the game's end |
 | `init_command_queue`, `destroy_command_queue` | the one queue the game draws and presents on |
 | `init_command_list`, `destroy_command_list` | the frames' command buffers (the effects record into them) |
-| `init_swapchain`, `destroy_swapchain` | the window's swapchain made and made again (a resize) |
+| `execute_command_list` | Direct3D 11: the immediate context, at each present (as ReShade's DXGI hook sends it) |
+| `init_swapchain`, `destroy_swapchain` | the window's swapchain made and made again (a resize; Direct3D's `ResizeBuffers`) |
 | `init_resource`, `destroy_resource` | render targets, the back buffer's colour and depth, Render Scale's scene images (not the textures) |
 | `init_resource_view`, `destroy_resource_view` | their views |
 | `bind_render_targets_and_depth_stencil` | each rendering the renderer begins |
@@ -161,18 +184,57 @@ its depth itself).
 - CMake's `GTASA_PORT_RESHADE` (`auto`: on for Linux x86-64 with Vulkan; `on`, `off`). ReShade's runtime uses SSE4.1
   and F16C, so x86 only.
 
+### The Windows exes
+
+- `ide/vs2025/reshade.vcxproj`, a static library of the solution (and `tools/windows.py`'s units, project.py's
+  list): ReShade's own sources, MSVC-compatible as they are, with upstream's defines (ReShade.vcxproj and its props:
+  `RESHADE_ADDON=2`, `RESHADE_API_LIBRARY_EXPORT`, Windows.props' `WIN32_LEAN_AND_MEAN` and the rest), C++17,
+  `/utf-8`: the runtime, overlay, add-on manager, effect compiler with its DXBC code generator (D3DCompile,
+  `D3DCompiler_47.dll` delay-loaded, as upstream), the Direct3D 11, Direct3D 12 and Vulkan backends' `impl_` files
+  and `platform_utils_windows.cpp`. Not `dll_main.cpp`, the hook manager, `windows/` (the input hooks) or any
+  per-API hook: the host's files (port/linux/reshade's `reshade_host.cpp`, `reshade_d3d11.cpp`, `reshade_d3d12.cpp`,
+  `reshade_vulkan.cpp`) are compiled for Windows too, in their place. Direct3D 9, 10 and ReShade's OpenGL backend
+  are left out (`RESHADE_EMBED_NO_D3D9`, `_D3D10`, `_OPENGL`: the patches' guards).
+- **Its names.** gtasamf (built into the game too) has its own Dear ImGui and stb_image, other versions under the
+  same names. MSVC's linker has nothing like the Linux build's `objcopy --localize-hidden`, so ReShade's ImGui and
+  stb names are made its own by macros: `port/windows/reshade/reshade_names.h` (`#define ImGui ReShade_ImGui`, 2,389
+  of them), forced into each of ReShade's units, as the renderer sets' names are theirs (render_set_names.h).
+  `tools/reshadewin.py` writes it from ReShade's headers; add-ons aren't touched (they reach ImGui through ReShade's
+  function table, not by name).
+- **Its resources** (upstream embeds them with its `.rc`: its shaders compiled by fxc, the licences):
+  `port/windows/reshade/reshade_resources.cpp`, arrays by their `res/resource.h` id, as the Linux build's CMake
+  writes its own; the shaders compiled by `tools/reshadewin.py` with tools/dxbc.py's pinned `d3dcompiler_47.dll`, so
+  the build compiles no shader. Its `res/version.h` is `port/windows/reshade/version.h`. CI's `spirv` job checks all
+  three are what the tool writes.
+- ReShade's Direct3D 12 backend needs a newer `d3d12.h` than the Windows SDK's: Microsoft's DirectX-Headers, at the
+  commit upstream pins (its `deps/d3d12` submodule), in `thirdparty/reshade-6.9.1/deps/d3d12`.
+- The Direct3D backends (rq/d3d11, rq/d3d12) report their device, queue, swap chain, command list, back buffer and
+  render targets, copy the depth and run the effects at the same two points as Vulkan (`RQD3D11Effects.cpp`,
+  `RQD3D12Effects.cpp`), the colour turned over by a draw with the backends' copy shaders (Direct3D's copies can't
+  flip), and call the overlay before `IDXGISwapChain::Present` (Direct3D 12: on ReShade's own command list, after
+  the frame's on the queue). The glad loader has Vulkan's Win32 extensions (`VK_KHR_win32_surface`,
+  `VK_KHR_external_memory_win32`...) for ReShade's Vulkan backend on Windows.
+
 ## Other renderers
 
 Designed so that each backend adds the same: its device handed to ReShade's backend for that API (`opengl_impl_*` is
-vendored and built already), the same two points in the frame (`rqEffectsDepth`, `rqEffects`: no-ops in GL ES 2,
-Direct3D 11 and 12 and Metal's backends now), the present's overlay, and the events from its command recording.
-ReShade has no Metal backend: macOS would go through MoltenVK. The Windows exes and macOS are built without it for
-now, and Direct3D 9 has no points.
+vendored and built already on Linux), the same two points in the frame (`rqEffectsDepth`, `rqEffects`: no-ops in GL
+ES 2 and Metal's backends now), the present's overlay, and the events from its command recording. ReShade has no
+Metal backend: macOS would go through MoltenVK. macOS is built without it for now.
 
-## Known limits (milestone 1)
+**Direct3D 9** (PC's own driver, src/RenderWare/driver/d3d9) isn't wired yet (milestone 3): ReShade's `d3d9_impl_*`
+would take the device, but the driver keeps its depth in the device's own D24S8 surface, which Direct3D 9 can't
+sample or copy: it'd have to be made an `INTZ` texture's surface (where the driver makes, loses and resets its
+device), the effects would need the driver's point before the HUD (RenderWare's camera, not the render queue's),
+the runtime would have to be reset around every device reset and lost device, its draws are spread over
+RenderWare's pipelines (no one place for the add-on events), and a multisampled back buffer takes no effects
+(ReShade's own limit). **OpenGL** (RWMBR's GL ES 2 backend) is a later milestone.
+
+## Known limits
 
 - Effects are compiled twice: for the scene's image and for the window's swapchain (ReShade's permutation 0, which
   the runtime always makes), so their first load takes longer and their textures are made twice.
-- A multisampled (Antialiasing) depth gives the effects its first sample.
+- A multisampled (Antialiasing) depth gives the effects its first sample on Vulkan, and no depth on Direct3D 11 and
+  12.
 - The overlay doesn't take a pad.
 - `ReShade.ini`'s default paths are written in full: a game folder moved keeps the old ones until they're changed.

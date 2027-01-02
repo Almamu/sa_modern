@@ -24,6 +24,9 @@
 #include "../../../../../platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../glue/renderer_glue.h"
+#if defined(GTASA_PORT_RESHADE)
+#include "../../../../../reshade/reshade_host.h" // #6241: ReShade (embedded)
+#endif
 #include "../dx/RQDXPacing.h"
 #include "../vulkan/RQVKGLSL.h"
 #include "RQD3D12.h"
@@ -36,6 +39,7 @@ unsigned long long RQ_Nanoseconds();
 namespace d12 {
 
 ID3D12Device *device;
+bool reshadeActive; // #6241
 ID3D12CommandQueue *queue;
 IDXGIFactory2 *factory;
 DXGI_ADAPTER_DESC1 adapterDesc;
@@ -541,6 +545,7 @@ bool MakeColour(D12Resource &image, unsigned width, unsigned height,
     device->CreateShaderResourceView(image.resource, nullptr,
                                      CpuDescriptor(HEAP_SRV, image.srv));
   }
+  ReportResource(image); // #6241
   static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
   Cmd()->ClearRenderTargetView(CpuDescriptor(HEAP_RTV, image.rtv), black, 0,
                                nullptr);
@@ -581,6 +586,7 @@ bool MakeBackSet(BackSet &set, unsigned width, unsigned height,
   set.depth.dsv = AllocateDescriptor(HEAP_DSV);
   device->CreateDepthStencilView(set.depth.resource, nullptr,
                                  CpuDescriptor(HEAP_DSV, set.depth.dsv));
+  ReportResource(set.depth); // #6241
   Cmd()->ClearDepthStencilView(
       CpuDescriptor(HEAP_DSV, set.depth.dsv),
       D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, nullptr);
@@ -659,6 +665,12 @@ bool MakeSwapChain() {
   UINT flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT |
                (tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
   if (swapChain) {
+#if defined(GTASA_PORT_RESHADE)
+    // #6241: the runtime's views of the buffers go first (DXGI's ResizeBuffers
+    // fails while any is held), and come back with the new ones (below)
+    if (reshadeActive)
+      PortReShadeD3D12SwapchainReset();
+#endif
     ReleaseSwapBuffers();
     if (!Check(swapChain->ResizeBuffers(SWAP_BUFFERS, width, height,
                                         DXGI_FORMAT_R8G8B8A8_UNORM, flags),
@@ -713,6 +725,10 @@ bool MakeSwapChain() {
   swapWidth = width;
   swapHeight = height;
   swapStale = false;
+#if defined(GTASA_PORT_RESHADE)
+  if (reshadeActive)
+    PortReShadeD3D12Swapchain(swapChain);
+#endif
   return true;
 }
 
@@ -1058,6 +1074,15 @@ bool Open() {
              "CreateCommandList"))
     return false;
   list->Close();
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: ReShade's runtime on the device and the queue (its add-ons loaded),
+  // with the frames' command list; off if it can't be, and the game goes on
+  // without it. The swap chain is its own at MakeSwapChain
+  reshadeActive = PortReShadeD3D12Open(device, queue, PortWindowNativeHandle());
+  if (reshadeActive)
+    PortReShadeD3D12CommandList(list, true);
+  PortRendererSetEffects(reshadeActive);
+#endif
   // a texture's view lives as long as the texture (RQD3D12.h): 64K of them;
   // the samplers are each state's once (a few dozen)
   if (!MakeHeap(HEAP_SRV, 65536) || !MakeHeap(HEAP_SAMPLER, 2048) ||
@@ -1337,6 +1362,20 @@ bool CreateTexture(D12Resource &resource, unsigned width, unsigned height,
 void DestroyResource(D12Resource &resource) {
   if (!resource.resource)
     return;
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: add-ons are told it goes (ReportResource told them it came)
+  if (resource.reported && reshadeActive) {
+    if (resource.rtv != ~0u)
+      PortReShadeD3D12TargetView(resource.resource,
+                                 CpuDescriptor(HEAP_RTV, resource.rtv).ptr,
+                                 false, false);
+    if (resource.dsv != ~0u)
+      PortReShadeD3D12TargetView(resource.resource,
+                                 CpuDescriptor(HEAP_DSV, resource.dsv).ptr,
+                                 true, false);
+    PortReShadeD3D12Resource(resource.resource, false, 0);
+  }
+#endif
   // a barrier still queued for it goes with it
   for (size_t i = 0; i < pendingBarriers.size(); i++)
     if (pendingBarriers[i].Transition.pResource == resource.resource) {
@@ -1597,6 +1636,25 @@ void ReadBack(D12Resource &image, unsigned x, unsigned y, unsigned width,
 }
 D12Resource *BackDepth() { return &back.depth; }
 
+void ReportResource(D12Resource &resource) {
+#if defined(GTASA_PORT_RESHADE)
+  if (!reshadeActive || !resource.resource)
+    return;
+  PortReShadeD3D12Resource(resource.resource, true, (uint32_t)resource.state);
+  if (resource.rtv != ~0u)
+    PortReShadeD3D12TargetView(resource.resource,
+                               CpuDescriptor(HEAP_RTV, resource.rtv).ptr, false,
+                               true);
+  if (resource.dsv != ~0u)
+    PortReShadeD3D12TargetView(resource.resource,
+                               CpuDescriptor(HEAP_DSV, resource.dsv).ptr, true,
+                               true);
+  resource.reported = true;
+#else
+  (void)resource;
+#endif
+}
+
 void Present() {
   Cmd();
   // a frame whose scene wasn't ended: the scene filtered in first
@@ -1687,6 +1745,12 @@ void Present() {
   }
   TimerEnd(frames[frameIndex]); // #6075
   Submit();
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the present's event and ReShade's overlay on the swap chain's
+  // buffer, on a command list of ReShade's, run on the queue after the frame's
+  if (present && reshadeActive)
+    PortReShadeD3D12Present(swapChain->GetCurrentBackBufferIndex());
+#endif
   if (present) {
     // vsync; else Vulkan's MAILBOX where the window is composed (a flip-model
     // present of interval 0 keeps the latest frame, and doesn't tear), else
@@ -1753,6 +1817,15 @@ void RQ_Command_rqInit(char *&qData) {
 
 void RQ_Command_rqShutdown(char *&qData) {
   d12::SubmitAndWait();
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: ReShade's runtime, effects and add-ons, while the device is there
+  if (d12::reshadeActive) {
+    d12::WaitFor(d12::fenceNext - 1);
+    d12::EffectsClose();
+    PortReShadeD3D12Close();
+    d12::reshadeActive = false;
+  }
+#endif
   if (d12::timerHeap) { // #6075
     d12::timerReadback->Release();
     d12::timerHeap->Release();
@@ -1869,6 +1942,6 @@ void RQ_Command_rqGpuMark(char *&qData) {
     d12::TimerShadowMark((RQGpuMark)mark);
 }
 
-// #6241: ReShade (embedded)'s points (RenderQueue.h): Vulkan's only, so far
-void RQ_Command_rqEffectsDepth(char *&qData) {}
-void RQ_Command_rqEffects(char *&qData) {}
+// #6241: ReShade (embedded)'s points (RenderQueue.h, RQD3D12Effects.cpp)
+void RQ_Command_rqEffectsDepth(char *&qData) { d12::EffectsDepth(); }
+void RQ_Command_rqEffects(char *&qData) { d12::EffectsRun(); }

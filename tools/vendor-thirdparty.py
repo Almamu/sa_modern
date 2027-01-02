@@ -162,9 +162,9 @@ RELEASES = {
         "src/truetype/ttinterp.c src/truetype/ttinterp.h src/truetype/ttobjs.c src/truetype/ttobjs.h "
         "src/truetype/ttpload.c src/truetype/ttpload.h"),
     # ReShade (embedded, #6241, docs/reshade.md): crosire/reshade at 5d48777a (v6.9.1), GitHub's archive of the commit:
-    # what the embedded build compiles and includes (the runtime, overlay, add-on manager, effect compiler, the Vulkan
-    # and OpenGL backends, the resources it embeds, example 01), no hook; its submodules each come from their own
-    # archive, into their folder of deps/ (below)
+    # what the embedded build compiles and includes (the runtime, overlay, add-on manager, effect compiler, the
+    # Direct3D 11, Direct3D 12, Vulkan and OpenGL backends, the resources it embeds and the shaders they're compiled
+    # from, example 01), no hook; its submodules each come from their own archive, into their folder of deps/ (below)
     "dc6f87f1c640f40a984c8839904299e14d9910cdfb3ed7a0a7db68c40f08feb8": (
         "reshade-6.9.1", "https://github.com/crosire/reshade/archive/5d48777a8a48c2b331177a3f2578a0b01778bdf5.tar.gz",
         "LICENSE.md README.md deps/imgui_config.cpp deps/imgui_config.hpp deps/stb_image/stb_image_dds.h "
@@ -172,15 +172,31 @@ RELEASES = {
         "include/reshade.hpp include/reshade_api.hpp include/reshade_api_device.hpp include/reshade_api_format.hpp "
         "include/reshade_api_pipeline.hpp include/reshade_api_resource.hpp include/reshade_events.hpp "
         "include/reshade_overlay.hpp res/fonts/forkawesome.h res/fonts/forkawesome.inl res/main_icon_small.png "
-        "res/resource.h res/shaders/imgui_ps_430.glsl res/shaders/imgui_ps_450.spv res/shaders/imgui_vs_430.glsl "
+        "res/resource.h res/shaders/copy_ps.hlsl res/shaders/fullscreen_vs.hlsl res/shaders/imgui_hdr.hlsl "
+        "res/shaders/imgui_ps_4_0.hlsl res/shaders/imgui_vs_4_0.hlsl res/shaders/mipmap_cs_5_0.hlsl "
+        "res/shaders/imgui_ps_430.glsl res/shaders/imgui_ps_450.spv res/shaders/imgui_vs_430.glsl "
         "res/shaders/imgui_vs_450.spv res/shaders/mipmap_cs_430.glsl source/addon.cpp source/addon.hpp "
-        "source/addon_manager.cpp source/addon_manager.hpp source/dll_log.hpp source/dll_resources.hpp "
+        "source/addon_manager.cpp source/addon_manager.hpp source/com_ptr.hpp source/com_utils.hpp "
+        "source/d3d11/d3d11_extensions.cpp source/d3d11/d3d11_extensions.hpp source/d3d11/d3d11_impl_command_list.cpp "
+        "source/d3d11/d3d11_impl_command_queue.cpp source/d3d11/d3d11_impl_device.cpp source/d3d11/d3d11_impl_device.hpp "
+        "source/d3d11/d3d11_impl_device_context.hpp source/d3d11/d3d11_impl_state_block.cpp "
+        "source/d3d11/d3d11_impl_state_block.hpp source/d3d11/d3d11_impl_swapchain.cpp "
+        "source/d3d11/d3d11_impl_swapchain.hpp source/d3d11/d3d11_impl_type_convert.cpp "
+        "source/d3d11/d3d11_impl_type_convert.hpp source/d3d12/d3d12_impl_command_list.cpp "
+        "source/d3d12/d3d12_impl_command_list.hpp source/d3d12/d3d12_impl_command_list_immediate.cpp "
+        "source/d3d12/d3d12_impl_command_list_immediate.hpp source/d3d12/d3d12_impl_command_queue.cpp "
+        "source/d3d12/d3d12_impl_command_queue.hpp source/d3d12/d3d12_impl_device.cpp source/d3d12/d3d12_impl_device.hpp "
+        "source/d3d12/d3d12_impl_swapchain.cpp source/d3d12/d3d12_impl_swapchain.hpp "
+        "source/d3d12/d3d12_impl_type_convert.cpp source/d3d12/d3d12_impl_type_convert.hpp "
+        "source/d3d12/d3d12_resource_call_vtable.inl source/d3d12/descriptor_heap.hpp "
+        "source/dll_log.hpp source/dll_resources.hpp source/effect_codegen_dxbc.cpp "
         "source/effect_codegen.hpp source/effect_codegen_glsl.cpp source/effect_codegen_hlsl.cpp "
         "source/effect_codegen_spirv.cpp source/effect_expression.cpp source/effect_expression.hpp "
         "source/effect_lexer.cpp source/effect_lexer.hpp source/effect_module.hpp source/effect_parser.hpp "
         "source/effect_parser_exp.cpp source/effect_parser_stmt.cpp source/effect_preprocessor.cpp "
         "source/effect_preprocessor.hpp source/effect_symbol_table.cpp source/effect_symbol_table.hpp "
-        "source/effect_symbol_table_intrinsics.inl source/effect_token.hpp source/imgui_code_editor.cpp "
+        "source/effect_symbol_table_intrinsics.inl source/effect_token.hpp source/hook.hpp source/hook_manager.hpp "
+        "source/imgui_code_editor.cpp "
         "source/imgui_code_editor.hpp source/imgui_function_table.cpp source/imgui_function_table_18600.cpp "
         "source/imgui_function_table_18600.hpp source/imgui_function_table_18971.cpp "
         "source/imgui_function_table_18971.hpp source/imgui_function_table_19000.cpp "
@@ -198,7 +214,7 @@ RELEASES = {
         "source/opengl/opengl_impl_state_block.cpp source/opengl/opengl_impl_state_block.hpp "
         "source/opengl/opengl_impl_swapchain.cpp source/opengl/opengl_impl_swapchain.hpp "
         "source/opengl/opengl_impl_type_convert.cpp source/opengl/opengl_impl_type_convert.hpp "
-        "source/platform_utils.hpp source/reshade_api_object_impl.hpp source/runtime.cpp source/runtime.hpp "
+        "source/platform_utils.hpp source/platform_utils_windows.cpp source/reshade_api_object_impl.hpp source/runtime.cpp source/runtime.hpp "
         "source/runtime_api.cpp source/runtime_effect.hpp source/runtime_gui.cpp source/runtime_manager.cpp "
         "source/runtime_manager.hpp source/state_block.cpp source/state_block.hpp "
         "source/vulkan/vulkan_impl_command_list.cpp source/vulkan/vulkan_impl_command_list.hpp "
@@ -241,6 +257,12 @@ RELEASES = {
     "40897f3eed63b2419d4e2afb936c7abdba2df6e96ad3388f27b3260d1b6fb2f0": (
         "reshade-6.9.1/deps/jxl_simple_lossless", "https://github.com/kampidh/simple-lossless-encoder/archive/8dc970fc771e35239db55dfbce8f46f83f8e9b73.tar.gz",
         "LICENSE PATENTS color_encoding.h simple_lossless.cc simple_lossless.h"),
+    # ReShade's deps/d3d12: Microsoft's DirectX-Headers (the Agility SDK's headers), which ReShade's Direct3D 12
+    # backend compiles against (the Windows SDK's d3d12.h lacks D3D12_RESOURCE_DESC2)
+    "bd2eb7c9d0c4f5bf88dd9dc2bd317ad3e5ea663e95274cd6b3d05aaa190a491d": (
+        "reshade-6.9.1/deps/d3d12", "https://github.com/microsoft/DirectX-Headers/archive/4f308ef5a88aa602c512e5a1bf47801db851d79c.tar.gz",
+        "LICENSE include/directx/d3d12.h include/directx/d3d12sdklayers.h include/directx/d3dcommon.h "
+        "include/directx/dxgicommon.h include/directx/dxgiformat.h"),
     # ReShade's deps/glad: glad's licence (its generated loader is thirdparty/reshade-6.9.1-glad)
     "5abcb073f31bff5772cef9f386f5c7b10bf709738e9655e9adc988da84fc4fd3": (
         "reshade-6.9.1/deps/glad", "https://github.com/crosire/glad/archive/598a6360b32c3b9283bb9fc79b84ee4d737cac9e.tar.gz",

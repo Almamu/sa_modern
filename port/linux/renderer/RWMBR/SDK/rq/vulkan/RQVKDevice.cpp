@@ -3127,6 +3127,11 @@ bool Open() {
     reshadeDevice.numInstanceExtensions = (unsigned)extensions.size();
     reshadeDevice.deviceExtensions = deviceExtensions;
     reshadeDevice.numDeviceExtensions = numDeviceExtensions;
+#if defined(_WIN32)
+    // the game's window, whose messages the overlay takes (osw.cpp's
+    // MainWndProc) and whose size it's drawn at
+    reshadeDevice.window = PortWindowNativeHandle();
+#endif
     reshadeActive = PortReShadeVulkanOpen(reshadeDevice);
     PortRendererSetEffects(reshadeActive);
   }

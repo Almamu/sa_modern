@@ -856,6 +856,20 @@ def one_run_windows(args, name, scene, run_dir, shot=False):
     if r.returncode or r2.returncode:
         result["error"] = "scp: %s%s" % (r.stderr.strip(), r2.stderr.strip())
         return result
+    # --user-file SRC=DEST, as the Linux runs': into the run's user folder (DEST with / between its folders)
+    for spec in getattr(args, "user_file", []):
+        src, dest = spec.split("=", 1)
+        if not WIN_NAME.match(dest.replace("/", "")) or ".." in dest.split("/"):
+            result["error"] = "--user-file: a plain relative DEST (%r)" % dest
+            return result
+        folder = os.path.dirname(dest).replace("/", "\\")
+        if folder:
+            remote(args, 'powershell -NoProfile -Command "New-Item -ItemType Directory -Force \'%s\\user\\%s\' | '
+                         'Out-Null"' % (rdir, folder))
+        r = scp(args, [src], "%s:%s/user/%s" % (args.ssh, scp_path(rdir), dest))
+        if r.returncode:
+            result["error"] = "scp: %s" % r.stderr.strip()
+            return result
     cache = "" if args.cold_cache else "%s\\cache-%s-%s" % (args.remote, args.label, args.renderer)
     try:
         out = remote(args, 'powershell -NoProfile -ExecutionPolicy Bypass -File "%s\\bench-run.ps1" -dir "%s" '

@@ -29,6 +29,9 @@
 #include "../../../../glue/renderer_glue.h"
 #include "../dx/RQDXPacing.h"
 #include "RQD3D11.h"
+#if defined(GTASA_PORT_RESHADE)
+#include "../../../../../reshade/reshade_host.h" // #6241: ReShade (embedded)
+#endif
 
 // defined in rq/RenderQueue.cpp
 unsigned long long RQ_Nanoseconds();
@@ -45,6 +48,7 @@ ID3D11DeviceContext1 *context;
 D3D_FEATURE_LEVEL featureLevel;
 bool trace;
 D11RenderTarget *currentTarget;
+bool reshadeActive;
 
 namespace {
 
@@ -137,6 +141,17 @@ struct BackSet {
   DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
   bool unresolved = false; // drawn into multisampled since its last resolve
   void Release() {
+#if defined(GTASA_PORT_RESHADE)
+    // #6241: add-ons see the back buffer's images (and Render Scale's)
+    if (reshadeActive) {
+      for (ID3D11View *view :
+           {(ID3D11View *)colorView, (ID3D11View *)colorTarget,
+            (ID3D11View *)multisampledTarget, (ID3D11View *)depthView})
+        PortReShadeD3D11View(view, false);
+      for (ID3D11Texture2D *texture : {color, multisampled, depth})
+        PortReShadeD3D11Resource(texture, false);
+    }
+#endif
     D11Release(colorView);
     D11Release(colorTarget);
     D11Release(multisampledTarget);
@@ -243,6 +258,16 @@ bool MakeBackSet(BackSet &set, unsigned width, unsigned height,
     device->CreateRenderTargetView(set.multisampled, nullptr,
                                    &set.multisampledTarget);
   device->CreateDepthStencilView(set.depth, nullptr, &set.depthView);
+#if defined(GTASA_PORT_RESHADE)
+  if (reshadeActive) {
+    for (ID3D11Texture2D *texture : {set.color, set.multisampled, set.depth})
+      PortReShadeD3D11Resource(texture, true);
+    for (ID3D11View *view :
+         {(ID3D11View *)set.colorView, (ID3D11View *)set.colorTarget,
+          (ID3D11View *)set.multisampledTarget, (ID3D11View *)set.depthView})
+      PortReShadeD3D11View(view, true);
+  }
+#endif
   const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
   context->ClearRenderTargetView(set.colorTarget, black);
   if (set.multisampledTarget)
@@ -429,9 +454,19 @@ void SizeSwapChain() {
     return;
   context->OMSetRenderTargets(0, nullptr, nullptr);
   D11Release(swapTarget);
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the runtime's views of the buffers go first (DXGI's ResizeBuffers
+  // fails while any is held), and come back with the new ones
+  if (reshadeActive)
+    PortReShadeD3D11SwapchainReset();
+#endif
   if (FAILED(swapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN,
                                       swapFlags)))
     return;
+#if defined(GTASA_PORT_RESHADE)
+  if (reshadeActive)
+    PortReShadeD3D11Swapchain(swapChain);
+#endif
   ID3D11Texture2D *buffer = nullptr;
   if (SUCCEEDED(swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D),
                                      (void **)&buffer))) {
@@ -640,6 +675,14 @@ void Present() {
                    (float)((extentHeight - height) / 2), (float)width,
                    (float)height, pixel);
     UnbindResources();
+#if defined(GTASA_PORT_RESHADE)
+    // #6241: the present's event and ReShade's overlay, on the swap chain's
+    // buffer; its draws leave the context's state as they like
+    if (reshadeActive) {
+      PortReShadeD3D11Present();
+      InvalidateState();
+    }
+#endif
   }
   // the flip's vsync, and the mailbox the frame limit above the refresh asks
   // for: the flip model's interval 0 without tearing shows the newest frame
@@ -708,6 +751,7 @@ ID3D11RenderTargetView *BackTarget() {
   return back.multisampledTarget ? back.multisampledTarget : back.colorTarget;
 }
 ID3D11DepthStencilView *BackDepth() { return back.depthView; }
+ID3D11Texture2D *BackDepthTexture() { return back.depth; }
 unsigned BackSamples() { return back.samples; }
 void ResolveBack() { Resolve(back); }
 void BackDrawn() { back.unresolved = back.multisampled != nullptr; }
@@ -1042,6 +1086,14 @@ bool Open() {
     swapChain2->Release();
   }
   pacing.Attach(waitable, "Direct3D 11");
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: ReShade's runtime on the device and the swap chain (its add-ons
+  // loaded); off if it can't be, and the game goes on without it
+  reshadeActive = PortReShadeD3D11Open(device, context, window);
+  if (reshadeActive)
+    PortReShadeD3D11Swapchain(swapChain);
+  PortRendererSetEffects(reshadeActive);
+#endif
   PortLogInfo("renderer: Direct3D 11, %s (feature level %u_%u)\n", name,
               (unsigned)featureLevel >> 12,
               ((unsigned)featureLevel >> 8) & 0xf);
@@ -1147,6 +1199,14 @@ void PortRendererVideoMemory(unsigned long long *used,
 }
 
 void RQ_Command_rqShutdown(char *&qData) {
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: ReShade's runtime, effects and add-ons, while the device is there
+  if (d11::reshadeActive) {
+    d11::EffectsClose();
+    PortReShadeD3D11Close();
+    d11::reshadeActive = false;
+  }
+#endif
   if (d11::context)
     d11::context->Flush();
   for (unsigned i = 0; i < d11::TIMER_FRAMES; i++) { // #6075
@@ -1256,9 +1316,9 @@ void RQ_Command_rqGpuMark(char *&qData) {
     d11::TimerShadowMark((RQGpuMark)mark);
 }
 
-// #6241: ReShade (embedded)'s points (RenderQueue.h): Vulkan's only, so far
-void RQ_Command_rqEffectsDepth(char *&qData) {}
-void RQ_Command_rqEffects(char *&qData) {}
+// #6241: ReShade (embedded)'s points (RenderQueue.h, RQD3D11Effects.cpp)
+void RQ_Command_rqEffectsDepth(char *&qData) { d11::EffectsDepth(); }
+void RQ_Command_rqEffects(char *&qData) { d11::EffectsRun(); }
 
 const char *RQGetVendor() { return "Direct3D 11"; }
 const char *RQGetRenderer() { return "Direct3D 11"; }
