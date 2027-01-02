@@ -58,10 +58,6 @@ static RpAtomic *SetHierarchyForSkinAtomic(RpAtomic *pAtomic, void *data) {
 }
 
 static RpAtomic *SetAtomicPipeCB(RpAtomic *pAtomic, void *data) {
-  // #5993: as CAtomicModelInfo::SetAtomic (data is the model info, SetClump's
-  // this, which PC passed and didn't use)
-  CCustomBuildingRenderer::SetupPrelitOnlyAtomic(
-      pAtomic, static_cast<CClumpModelInfo *>(data)->GetHashKey());
   if (CCustomBuildingRenderer::IsCBPCPipelineAttached(pAtomic)) {
     CCustomBuildingRenderer::AtomicSetup(pAtomic);
   } else if (CCarFXRenderer::IsCCPCPipelineAttached(pAtomic)) {
