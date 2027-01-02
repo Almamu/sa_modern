@@ -36,6 +36,9 @@
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d11\RQD3D11Device.cpp">
       <Filter>port\linux\renderer\RWMBR\SDK\rq\d3d11</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d11\RQD3D11Effects.cpp">
+      <Filter>port\linux\renderer\RWMBR\SDK\rq\d3d11</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d11\RQD3D11Shader.cpp">
       <Filter>port\linux\renderer\RWMBR\SDK\rq\d3d11</Filter>
     </ClCompile>

@@ -31,6 +31,7 @@
 
 #include <shlobj.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log (#5733)
@@ -60,6 +61,15 @@ std::vector<CUserFolder::Candidate> CUserFolder::GetCandidates() {
   DWORD size;
   DWORD type;
   bool registry = false;
+
+  // #6241: $GTASA_USER_DIR, as the ports take it (and PortCacheDirectory
+  // here): the user folder, alone, for a test run that mustn't touch the
+  // player's own (CONTRIBUTING.md's rule)
+  const char *own = getenv("GTASA_USER_DIR");
+  if (own && *own && strlen(own) < MAX_PATH - sizeof("\\User Tracks")) {
+    candidates.push_back({own, false});
+    return candidates;
+  }
 
   // 1. PC's: the registry's documents folder. The value is ended here, as the
   // registry keeps a REG_SZ without its 0 if it was written so (#5507)

@@ -30,6 +30,9 @@
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d12\RQD3D12Device.cpp">
       <Filter>port\linux\renderer\RWMBR\SDK\rq\d3d12</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d12\RQD3D12Effects.cpp">
+      <Filter>port\linux\renderer\RWMBR\SDK\rq\d3d12</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d12\RQD3D12Shader.cpp">
       <Filter>port\linux\renderer\RWMBR\SDK\rq\d3d12</Filter>
     </ClCompile>

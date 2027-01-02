@@ -14,6 +14,9 @@
 #include <string.h>
 
 #include "RQD3D11.h"
+#if defined(GTASA_PORT_RESHADE)
+#include "../../../../../reshade/reshade_host.h" // #6241: ReShade (embedded)
+#endif
 
 float d11ConstantColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
 
@@ -566,6 +569,13 @@ void DrawIndexed(char *&qData, unsigned int instances) {
   // the quads' instances as RQMTLBuffer.mm's: each of the count's draws of
   // the same quad
   const unsigned int draws = mode == RDM_Quads ? (count + 3) / 4 : 1;
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the add-ons' draw_indexed, which may leave the draw out
+  if (d11::reshadeActive &&
+      PortReShadeD3D11DrawIndexed(drawCount, instances ? instances : draws, 0,
+                                  0, 0))
+    return;
+#endif
   if (!instances) {
     if (draws == 1)
       d11::context->DrawIndexed(drawCount, 0, 0);
@@ -630,11 +640,21 @@ void RQ_Command_rqDrawNonIndexed(char *&qData) {
     if (!slice.buffer || !BindForDraw(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST))
       return;
     BindIndices(slice.buffer, DXGI_FORMAT_R32_UINT, slice.offset);
+#if defined(GTASA_PORT_RESHADE)
+    // #6241: the add-ons' draw (the fan's or quads' list is the backend's)
+    if (d11::reshadeActive && PortReShadeD3D11Draw(count, 1, first, 0))
+      return;
+#endif
     d11::context->DrawIndexed((UINT)list.size(), 0, 0);
     return;
   }
   ReserveDraw(0);
   if (!BindForDraw(TopologyFromRQ(mode)))
     return;
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the add-ons' draw, which may leave it out
+  if (d11::reshadeActive && PortReShadeD3D11Draw(count, 1, first, 0))
+    return;
+#endif
   d11::context->Draw(count, first);
 }

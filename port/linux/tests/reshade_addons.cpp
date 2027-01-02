@@ -27,6 +27,18 @@ bool CUserSettings::GetNamed(const char *name, char *value, unsigned size) {
   snprintf(value, size, "1");
   return true;
 }
+// the overlay's key's binding (none: Home)
+bool CUserSettings::Get(const char *, const char *, std::string *) {
+  return false;
+}
+void CUserSettings::Set(const char *, const char *, const std::string &) {}
+std::string CUserSettings::FormatBindings(const unsigned *, const unsigned *) {
+  return "";
+}
+bool CUserSettings::ParseBindings(const char *, unsigned *, unsigned *,
+                                  std::string *) {
+  return false;
+}
 std::string PortWindowGetClipboardText() { return ""; }
 void PortWindowSetClipboardText(const char *) {}
 

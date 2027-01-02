@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ReShade (embedded, #6241, docs/reshade.md): ReShade 6.9.1's runtime, overlay, add-on manager, effect compiler and its Direct3D 11, Direct3D 12 and Vulkan backends (their impl_ files: no hook, no dll_main.cpp, no windows/ input hooks, no MinHook), compiled from thirdparty/reshade-6.9.1 (the files our patches change from thirdparty/prepared/reshade-6.9.1, tools/libsource.py's) as upstream's ReShade.vcxproj and its props compile them, with the host's files (port/linux/reshade: what dll_main.cpp, dll_log.cpp, dll_resources.cpp and the input hooks did; the runtime on the renderers' devices). Its ImGui and stb are its own (port/windows/reshade/reshade_names.h, tools/reshadewin.py's, forced into every unit), beside gtasamf's. Its API is exported by gta_sa.exe for the add-ons (RESHADE_API_LIBRARY_EXPORT) -->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Normal|Win32">
+      <Configuration>Normal</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Normal|x64">
+      <Configuration>Normal</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{7E1A3C5D-2B4F-5E60-9A71-8C3D4E5F6A7B}</ProjectGuid>
+    <RootNamespace>reshade</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Normal|Win32'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>$(DefaultPlatformToolset)</PlatformToolset>
+    <CharacterSet>NotSet</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Normal|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>$(DefaultPlatformToolset)</PlatformToolset>
+    <CharacterSet>NotSet</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Normal|Win32'">
+    <OutDir>$(MSBuildProjectDirectory)\..\..\build\ide\vs2025\$(Platform)\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\..\..\build\ide\vs2025\$(Platform)\reshade\</IntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Normal|x64'">
+    <OutDir>$(MSBuildProjectDirectory)\..\..\build\ide\vs2025\$(Platform)\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\..\..\build\ide\vs2025\$(Platform)\reshade\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Normal|Win32'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\port\windows\reshade;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\d3d12\include\directx;$(MSBuildProjectDirectory)\..\..\thirdparty\prepared\reshade-6.9.1\source;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\source;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\source\d3d11;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\source\d3d12;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\source\vulkan;$(MSBuildProjectDirectory)\..\..\thirdparty\prepared\reshade-6.9.1\include;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\res;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1-glad\include;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\imgui;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\stb;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\stb_image;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\stb_image_resize;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\utfcpp\source;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\spirv\include\spirv\unified1;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\vma\include;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\fpng\src;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\jxl_simple_lossless;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_WARNINGS;GTASA_PORT_RESHADE;RESHADE_API_LIBRARY_EXPORT;RESHADE_GUI;RESHADE_ADDON=2;RESHADE_EMBED_NO_GENERIC_DEPTH;RESHADE_EMBED_NO_D3D9;RESHADE_EMBED_NO_D3D10;RESHADE_EMBED_NO_OPENGL;UNICODE;_UNICODE;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;NDEBUG;ImTextureID=ImU64;IMGUI_USER_CONFIG=&quot;../imgui_config.hpp&quot;;IMGUI_DEFINE_MATH_OPERATORS;IMGUI_DISABLE_OBSOLETE_FUNCTIONS;IMGUI_DISABLE_FILE_FUNCTIONS;IMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS;IMGUI_DISABLE_DEMO_WINDOWS;IMGUI_DISABLE_DEBUG_TOOLS;STBI_NO_STDIO;STBI_WRITE_NO_STDIO;FPNG_NO_STDIO;UTF_CPP_CPLUSPLUS=201703L;VMA_STATIC_VULKAN_FUNCTIONS=0;VMA_DYNAMIC_VULKAN_FUNCTIONS=0;VMA_STATS_STRING_ENABLED=0;VK_USE_PLATFORM_WIN32_KHR;WIN32_LEAN_AND_MEAN;NOGDICAPMASKS;NOMENUS;NOICONS;NOSYSCOMMANDS;NORASTEROPS;NOATOM;NOCOLOR;NODRAWTEXT;NOMEMMGR;NOMETAFILE;NOMINMAX;NOOPENFILE;NOSCROLL;NOSERVICE;NOSOUND;NOTEXTMETRIC;NOCOMM;NOKANJI;NOHELP;NOPROFILER;NODEFERWINDOWPOS;NOMCX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <Optimization>MaxSpeed</Optimization>
+      <!-- ReShade's own code keeps its warnings quiet (the game's other libraries' way); the host's files take /W3 -->
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <SDLCheck>false</SDLCheck>
+      <ForcedIncludeFiles>$(MSBuildProjectDirectory)\..\..\port\windows\reshade\reshade_names.h</ForcedIncludeFiles>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Normal|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\port\windows\reshade;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\d3d12\include\directx;$(MSBuildProjectDirectory)\..\..\thirdparty\prepared\reshade-6.9.1\source;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\source;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\source\d3d11;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\source\d3d12;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\source\vulkan;$(MSBuildProjectDirectory)\..\..\thirdparty\prepared\reshade-6.9.1\include;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\res;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1-glad\include;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\imgui;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\stb;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\stb_image;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\stb_image_resize;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\utfcpp\source;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\spirv\include\spirv\unified1;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\vma\include;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\fpng\src;$(MSBuildProjectDirectory)\..\..\thirdparty\reshade-6.9.1\deps\jxl_simple_lossless;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_WINDOWS;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_WARNINGS;GTASA_PORT_RESHADE;RESHADE_API_LIBRARY_EXPORT;RESHADE_GUI;RESHADE_ADDON=2;RESHADE_EMBED_NO_GENERIC_DEPTH;RESHADE_EMBED_NO_D3D9;RESHADE_EMBED_NO_D3D10;RESHADE_EMBED_NO_OPENGL;UNICODE;_UNICODE;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;NDEBUG;ImTextureID=ImU64;IMGUI_USER_CONFIG=&quot;../imgui_config.hpp&quot;;IMGUI_DEFINE_MATH_OPERATORS;IMGUI_DISABLE_OBSOLETE_FUNCTIONS;IMGUI_DISABLE_FILE_FUNCTIONS;IMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS;IMGUI_DISABLE_DEMO_WINDOWS;IMGUI_DISABLE_DEBUG_TOOLS;STBI_NO_STDIO;STBI_WRITE_NO_STDIO;FPNG_NO_STDIO;UTF_CPP_CPLUSPLUS=201703L;VMA_STATIC_VULKAN_FUNCTIONS=0;VMA_DYNAMIC_VULKAN_FUNCTIONS=0;VMA_STATS_STRING_ENABLED=0;VK_USE_PLATFORM_WIN32_KHR;WIN32_LEAN_AND_MEAN;NOGDICAPMASKS;NOMENUS;NOICONS;NOSYSCOMMANDS;NORASTEROPS;NOATOM;NOCOLOR;NODRAWTEXT;NOMEMMGR;NOMETAFILE;NOMINMAX;NOOPENFILE;NOSCROLL;NOSERVICE;NOSOUND;NOTEXTMETRIC;NOCOMM;NOKANJI;NOHELP;NOPROFILER;NODEFERWINDOWPOS;NOMCX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <Optimization>MaxSpeed</Optimization>
+      <!-- ReShade's own code keeps its warnings quiet (the game's other libraries' way); the host's files take /W3 -->
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <SDLCheck>false</SDLCheck>
+      <ForcedIncludeFiles>$(MSBuildProjectDirectory)\..\..\port\windows\reshade\reshade_names.h</ForcedIncludeFiles>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\thirdparty\prepared\reshade-6.9.1\source\addon.cpp" />
+    <ClCompile Include="..\..\thirdparty\prepared\reshade-6.9.1\source\addon_manager.cpp" />
+    <ClCompile Include="..\..\thirdparty\prepared\reshade-6.9.1\source\ini_file.cpp" />
+    <ClCompile Include="..\..\thirdparty\prepared\reshade-6.9.1\source\runtime.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\runtime_api.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\runtime_gui.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\runtime_manager.cpp" />
+    <ClCompile Include="..\..\thirdparty\prepared\reshade-6.9.1\source\state_block.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\platform_utils_windows.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_code_editor.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_widgets.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_18600.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_18971.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19000.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19040.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19180.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19191.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19222.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19250.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\imgui_function_table_19310.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_codegen_dxbc.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_codegen_glsl.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_codegen_hlsl.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_codegen_spirv.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_expression.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_lexer.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_parser_exp.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_parser_stmt.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_preprocessor.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\effect_symbol_table.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_extensions.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_impl_command_list.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_impl_command_queue.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_impl_device.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_impl_state_block.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_impl_swapchain.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d11\d3d11_impl_type_convert.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d12\d3d12_impl_command_list.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d12\d3d12_impl_command_list_immediate.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d12\d3d12_impl_command_queue.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d12\d3d12_impl_device.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d12\d3d12_impl_swapchain.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\d3d12\d3d12_impl_type_convert.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\vulkan\vulkan_impl_command_list.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\vulkan\vulkan_impl_command_list_immediate.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\vulkan\vulkan_impl_command_queue.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\vulkan\vulkan_impl_device.cpp">
+      <PreprocessorDefinitions>VMA_IMPLEMENTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\vulkan\vulkan_impl_swapchain.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\source\vulkan\vulkan_impl_type_convert.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1-glad\src\vulkan.c" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\imgui\imgui.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\imgui\imgui_draw.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\imgui\imgui_tables.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\imgui\imgui_widgets.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\imgui_config.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\stb_impl.c" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\fpng\src\fpng.cpp" />
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\deps\jxl_simple_lossless\simple_lossless.cc">
+      <CompileAs>CompileAsCpp</CompileAs>
+      <PreprocessorDefinitions>main=simple_lossless;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\thirdparty\reshade-6.9.1\examples\15-effect_runtime_sync\runtime_sync_addon.cpp">
+      <PreprocessorDefinitions>BUILTIN_ADDON;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ForcedIncludeFiles>%(ForcedIncludeFiles);reshade.hpp</ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\..\port\linux\reshade\reshade_host.cpp">
+      <WarningLevel>Level3</WarningLevel>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\src\Game\Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\..\port\linux\reshade\reshade_vulkan.cpp">
+      <WarningLevel>Level3</WarningLevel>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\src\Game\Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\..\port\linux\reshade\reshade_d3d11.cpp">
+      <WarningLevel>Level3</WarningLevel>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\src\Game\Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\..\port\linux\reshade\reshade_d3d12.cpp">
+      <WarningLevel>Level3</WarningLevel>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\src\Game\Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\..\port\windows\reshade\reshade_resources.cpp">
+      <WarningLevel>Level3</WarningLevel>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\src\Game\Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

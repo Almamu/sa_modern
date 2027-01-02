@@ -171,6 +171,25 @@ ID3D11PixelShader *PixelShader(const std::string &source);
 // the frame's count, for what the GPU may still read
 unsigned FrameSerial();
 
+// #6241: ReShade (embedded, docs/reshade.md) runs on the device
+// (RQD3D11Device.cpp's Open): the backend reports its objects and work to it
+// (reshade_host.h), and RQD3D11Effects.cpp copies the scene's depth and runs
+// the effects at the frame's points (rqEffectsDepth, rqEffects)
+extern bool reshadeActive;
+void EffectsDepth();
+void EffectsRun();
+void EffectsClose();
+// the back buffer's depth texture (BackDepth's), which the effects' depth copy
+// reads
+ID3D11Texture2D *BackDepthTexture();
+// a texture's view drawn into a target of that size, turned over (the first
+// row the last), with the backend's copy shaders (RQD3D11Texture.cpp's): the
+// effects' image to and from the back buffer's row order. False if they
+// aren't there
+bool CopyTurnedOver(ID3D11ShaderResourceView *source,
+                    ID3D11RenderTargetView *target, unsigned width,
+                    unsigned height);
+
 } // namespace d11
 
 // the main thread's side of the shader's constants, as ES2Shader's

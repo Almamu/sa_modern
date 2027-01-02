@@ -25,6 +25,9 @@
 #include "../../../../glue/renderer_glue.h"
 #include "../RQVector.h"
 #include "RQD3D11.h"
+#if defined(GTASA_PORT_RESHADE)
+#include "../../../../../reshade/reshade_host.h" // #6241: ReShade (embedded)
+#endif
 
 // defined in DXTTextureSwizzler.cpp
 void *ConvertDXTToRaw8888(const void *src, RQTextureFormat format,
@@ -285,6 +288,14 @@ void ClearSlots(D11Texture *tex) {
 } // namespace
 
 void D11Texture::Release() {
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: add-ons see the render targets' images
+  if (d11::reshadeActive && isTarget && texture) {
+    PortReShadeD3D11View(view, false);
+    PortReShadeD3D11View(targetView, false);
+    PortReShadeD3D11Resource(texture, false);
+  }
+#endif
   D11Release(view);
   D11Release(targetView);
   D11Release(texture);
@@ -338,6 +349,13 @@ void BindTarget() {
       boundViews[i] = nullptr;
     }
   context->OMSetRenderTargets(1, &view, TargetDepth(currentTarget));
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the add-ons' bind_render_targets_and_depth_stencil
+  if (reshadeActive) {
+    void *views[1] = {view};
+    PortReShadeD3D11BindTargets(1, views, TargetDepth(currentTarget));
+  }
+#endif
 }
 
 void BindTextures(D11Shader *shader) {
@@ -785,6 +803,13 @@ static void MakeTargetColour(D11RenderTarget *target) {
                                         &texture->view);
   d11::device->CreateRenderTargetView(texture->texture, nullptr,
                                       &texture->targetView);
+#if defined(GTASA_PORT_RESHADE)
+  if (d11::reshadeActive) {
+    PortReShadeD3D11Resource(texture->texture, true);
+    PortReShadeD3D11View(texture->view, true);
+    PortReShadeD3D11View(texture->targetView, true);
+  }
+#endif
 }
 
 // a target's colour cleared to transparent black (a 565 one's alpha to 1),
@@ -811,7 +836,26 @@ void d11::TargetsSetFormat(DXGI_FORMAT format) {
 }
 
 // a target's own depth at its images' size
+// #6241: a target's own depth reported to add-ons, made or going
+static void ReportTargetDepth(D11RenderTarget *target, bool created) {
+#if defined(GTASA_PORT_RESHADE)
+  if (!d11::reshadeActive || !target->depth)
+    return;
+  if (created) {
+    PortReShadeD3D11Resource(target->depth, true);
+    PortReShadeD3D11View(target->depthView, true);
+  } else {
+    PortReShadeD3D11View(target->depthView, false);
+    PortReShadeD3D11Resource(target->depth, false);
+  }
+#else
+  (void)target;
+  (void)created;
+#endif
+}
+
 static void MakeTargetDepth(D11RenderTarget *target) {
+  ReportTargetDepth(target, false);
   D11Release(target->depthView);
   D11Release(target->depth);
   if (target->GetSharedDepth() || target->GetDepthType() == TDT_None)
@@ -828,6 +872,7 @@ static void MakeTargetDepth(D11RenderTarget *target) {
   if (SUCCEEDED(d11::device->CreateTexture2D(&desc, nullptr, &target->depth)))
     d11::device->CreateDepthStencilView(target->depth, nullptr,
                                         &target->depthView);
+  ReportTargetDepth(target, true);
 }
 
 void RQ_Command_rqTargetCreate(char *&qData) {
@@ -920,6 +965,7 @@ void RQ_Command_rqTargetDelete(char *&qData) {
   }
   d11::context->OMSetRenderTargets(0, nullptr, nullptr);
   d11::TargetChanged();
+  ReportTargetDepth(target, false);
   D11Release(target->depthView);
   D11Release(target->depth);
   if (target->GetTexture())
@@ -1061,6 +1107,67 @@ void RQ_Command_rqTextureFromBackBuffer(char *&qData) {
   d11::UtilityDone();
 }
 
+// #6241: ReShade's effects' image to and from the back buffer's row order
+// (RQD3D11Effects.cpp): the source drawn over the whole target, its first row
+// the target's last, through the camera's copy's shaders (a strip of four
+// corners, nearest, every channel)
+bool d11::CopyTurnedOver(ID3D11ShaderResourceView *source,
+                         ID3D11RenderTargetView *target, unsigned width,
+                         unsigned height) {
+  if (!source || !target || !UtilityShaders())
+    return false;
+  struct {
+    float position[4][4];
+    float uv[4][4];
+  } corners;
+  for (int i = 0; i < 4; i++) {
+    // (x0, y0), (x1, y0), (x0, y1), (x1, y1): the target's top row samples
+    // the source's bottom one (the vertex shaders flip y, RQDXBC.h, as for
+    // rqTextureFromBackBuffer's corners)
+    const float x = (i & 1) ? 1.0f : 0.0f, y = (i & 2) ? 1.0f : 0.0f;
+    corners.position[i][0] = x * 2.0f - 1.0f;
+    corners.position[i][1] = -(1.0f - y * 2.0f);
+    corners.position[i][2] = 0.0f;
+    corners.position[i][3] = 1.0f;
+    corners.uv[i][0] = x;
+    corners.uv[i][1] = 1.0f - y;
+    corners.uv[i][2] = corners.uv[i][3] = 0.0f;
+  }
+  D11Slice slice = Constants(&corners, sizeof(corners));
+  UINT first = slice.offset / 16, count = 16;
+  ID3D11DeviceContext1 *context = d11::context;
+  context->VSSetConstantBuffers1(dx::DX_UNIFORM_REGISTER, 1, &slice.buffer,
+                                 &first, &count);
+  ID3D11ShaderResourceView *none[D11_TEXTURE_SLOTS] = {};
+  context->PSSetShaderResources(dx::DX_TEXTURE_REGISTER, D11_TEXTURE_SLOTS,
+                                none);
+  context->VSSetShaderResources(dx::DX_TEXTURE_REGISTER, D11_TEXTURE_SLOTS,
+                                none);
+  context->OMSetRenderTargets(1, &target, nullptr);
+  D3D11_VIEWPORT viewport = {0.0f,          0.0f, (float)width,
+                             (float)height, 0.0f, 1.0f};
+  context->RSSetViewports(1, &viewport);
+  D3D11_RECT scissor = {0, 0, (LONG)width, (LONG)height};
+  context->RSSetScissorRects(1, &scissor);
+  context->RSSetState(utilityRaster);
+  context->OMSetBlendState(copyBlends[0], nullptr, 0xffffffff);
+  context->OMSetDepthStencilState(noDepthState, 0);
+  context->IASetInputLayout(nullptr);
+  context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+  context->VSSetShader(copyVertex, nullptr, 0);
+  context->PSSetShader(copyPixel, nullptr, 0);
+  context->PSSetShaderResources(dx::DX_TEXTURE_REGISTER, 1, &source);
+  context->PSSetSamplers(dx::DX_TEXTURE_REGISTER, 1, &copySampler);
+  context->Draw(4, 0);
+  context->PSSetShaderResources(dx::DX_TEXTURE_REGISTER, D11_TEXTURE_SLOTS,
+                                none);
+  // the target's out of the output too, before the source is read or drawn
+  // again
+  context->OMSetRenderTargets(0, nullptr, nullptr);
+  UtilityDone();
+  return true;
+}
+
 void RQ_Command_rqTargetViewport(char *&qData) {
   int x = RQ_PopFromQueue<int>(qData);
   int y = RQ_PopFromQueue<int>(qData);
@@ -1113,6 +1220,20 @@ void RQ_Command_rqTargetClear(char *&qData) {
     if (x1 <= x0 || y1 <= y0)
       return;
   }
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the add-ons' clear_render_target_view and clear_depth_stencil_view
+  if (d11::reshadeActive) {
+    if (color)
+      PortReShadeD3D11ClearColour(d11::TargetView(d11::currentTarget),
+                                  clearColor->arr);
+    if (depth || stencils) {
+      const uint8_t stencilValue = (uint8_t)stencil;
+      PortReShadeD3D11ClearDepth(d11::TargetDepth(d11::currentTarget),
+                                 depth ? &clearDepth : nullptr,
+                                 stencils ? &stencilValue : nullptr);
+    }
+  }
+#endif
   d11::Clear(color, depth, stencils, clearColor->arr, clearDepth, stencil, x0,
              y0, x1 - x0, y1 - y0);
 }

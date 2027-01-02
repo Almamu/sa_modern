@@ -6,58 +6,28 @@
 // keyboard or the mouse (the mouse's buttons and movement, read by
 // PortWindowGetMouseState, are kept from it too). sa.ini's [Bindings]
 // RESHADE_OVERLAY (keyboard keys only, Home by default; F10 is gtasamf's
-// window) opens and closes the overlay: ReShade's own overlay key is left
-// unset (reshade_host.cpp's ReShade.ini), so the two don't both toggle it.
+// window; reshade_host.cpp reads it) opens and closes the overlay: ReShade's
+// own overlay key is left unset (reshade_host.cpp's ReShade.ini), so the two
+// don't both toggle it.
 #include "platform.h"
 
 #include <SDL.h>
 
 #include <string.h>
 
-#include <string>
-
-#include "../../../src/Game/Core/UserSettings.h"
 #include "../reshade/reshade_host.h"
-#include "portlog.h"
 #include "skeleton/skeleton.h"
 
-// the input's state: the overlay's keys, read from sa.ini once, and the key
-// downs kept from the game (their ups are too, and only theirs)
+// the input's state: the key downs kept from the game (their ups are too, and
+// only theirs)
 class CReShadeInput {
 public:
-  static bool ms_bBindingRead;
-  static unsigned ms_anOverlayKeys[2];
   static unsigned char ms_abHiddenDown[256];
 
-  static void ReadBinding();
   static uint32_t VirtualKey(const SDL_Keysym &key);
   static bool IsOverlayKey(const SDL_Keysym &key);
 };
-bool CReShadeInput::ms_bBindingRead;
-unsigned CReShadeInput::ms_anOverlayKeys[2] = {rsHOME, USER_SETTINGS_KEY_NONE};
 unsigned char CReShadeInput::ms_abHiddenDown[256];
-
-void CReShadeInput::ReadBinding() {
-  ms_bBindingRead = true;
-  std::string text, error;
-  unsigned initiator[USER_SETTINGS_NUM_WAYS] = {rsHOME, USER_SETTINGS_KEY_NONE,
-                                                0, 0};
-  unsigned order[USER_SETTINGS_NUM_WAYS] = {1, 0, 0, 0};
-  if (!CUserSettings::Get("Bindings", "RESHADE_OVERLAY", &text)) {
-    // Home, written for the player to see and change
-    CUserSettings::Set("Bindings", "RESHADE_OVERLAY",
-                       CUserSettings::FormatBindings(initiator, order));
-    return;
-  }
-  if (!CUserSettings::ParseBindings(text.c_str(), initiator, order, &error)) {
-    PortLogWarn("sa.ini: [Bindings] RESHADE_OVERLAY=%s: %s; Home is used\n",
-                text.c_str(), error.c_str());
-    return;
-  }
-  // the keyboard's two ways only (Key: and Key2:)
-  ms_anOverlayKeys[0] = initiator[0];
-  ms_anOverlayKeys[1] = initiator[1];
-}
 
 // Windows' virtual-key code of a key: the letters and digits by their symbol
 // (the layout's, as Windows' codes are), the rest by the key's place
@@ -177,11 +147,7 @@ uint32_t CReShadeInput::VirtualKey(const SDL_Keysym &key) {
 // the key as the game names it (window_sdl2.cpp's TranslateKey) is one of the
 // overlay's
 bool CReShadeInput::IsOverlayKey(const SDL_Keysym &key) {
-  if (!ms_bBindingRead)
-    ReadBinding();
-  const unsigned game = (unsigned)PortWindowTranslateKey(&key);
-  return game != USER_SETTINGS_KEY_NONE &&
-         (game == ms_anOverlayKeys[0] || game == ms_anOverlayKeys[1]);
+  return PortReShadeIsOverlayKey((unsigned)PortWindowTranslateKey(&key));
 }
 
 bool PortReShadeInputEvent(const void *event) {

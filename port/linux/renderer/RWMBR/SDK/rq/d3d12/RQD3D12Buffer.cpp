@@ -29,6 +29,9 @@
 #include <vector>
 
 #include "RQD3D12.h"
+#if defined(GTASA_PORT_RESHADE)
+#include "../../../../../reshade/reshade_host.h" // #6241: ReShade (embedded)
+#endif
 
 float d12ConstantColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
 
@@ -526,6 +529,12 @@ void DrawIndexed(char *&qData, unsigned int instances) {
   if (!BindForDraw(type, topology))
     return;
   ID3D12GraphicsCommandList *cmd = d12::Cmd();
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the add-ons' draw_indexed, which may leave the draw out
+  if (d12::reshadeActive &&
+      PortReShadeD3D12DrawIndexed(cmd, count, instances, 0, 0, 0))
+    return;
+#endif
   if (mode == RDM_TriFan || mode == RDM_Quads) {
     // RQES2Buffer.cpp's quads: every quad from the same place, count bytes
     // past the offset (Android's bug, kept): one fan of four, count / 4 times
@@ -769,6 +778,11 @@ void RQ_Command_rqDrawNonIndexed(char *&qData) {
   if (!BindForDraw(type, topology))
     return;
   ID3D12GraphicsCommandList *cmd = d12::Cmd();
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the add-ons' draw, which may leave it out
+  if (d12::reshadeActive && PortReShadeD3D12Draw(cmd, count, 1, first, 0))
+    return;
+#endif
   if (mode == RDM_TriFan) {
     D12Slice slice;
     UINT listCount = FanIndices(nullptr, 0, count, slice);

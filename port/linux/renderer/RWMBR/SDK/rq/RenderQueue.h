@@ -116,8 +116,8 @@ enum RQCommand {
   // only while it's on (bawines2.cpp's PortRenderEffects): rqEffectsDepth where
   // the scene's depth is whole (before the post effects, whose heat haze clears
   // it), rqEffects where the scene ends (after the post effects and the motion
-  // blur, before the HUD). Vulkan's backend copies the depth and runs the
-  // effects there; the others skip them for now
+  // blur, before the HUD). The Vulkan, Direct3D 11 and Direct3D 12 backends
+  // copy the depth and run the effects there; GL ES 2's and Metal's skip them
   rqEffectsDepth,
   rqEffects,
   RQC_MAX,

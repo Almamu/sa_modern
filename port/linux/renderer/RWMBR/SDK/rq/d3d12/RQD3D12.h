@@ -46,6 +46,9 @@ struct D12Resource {
   // or depth view)
   unsigned srv = ~0u;
   unsigned rtv = ~0u, dsv = ~0u;
+  // #6241: add-ons were told of it (d12::ReportResource), and are told when
+  // it goes (DestroyResource)
+  bool reported = false;
 };
 
 // a slice of the frame's ring: where data for this frame's commands goes
@@ -195,6 +198,27 @@ unsigned LinearSampler();
 
 // the swap (RQD3D12Device.cpp)
 void Present();
+
+// #6241: ReShade (embedded, docs/reshade.md) runs on the device
+// (RQD3D12Device.cpp's Open): the backend reports its objects and work to it
+// (reshade_host.h), and RQD3D12Effects.cpp copies the scene's depth and runs
+// the effects at the frame's points (rqEffectsDepth, rqEffects)
+extern bool reshadeActive;
+void EffectsDepth();
+void EffectsRun();
+void EffectsClose();
+// a back buffer's or render target's resource, with its render target or
+// depth view, reported to add-ons as made (init_resource, init_resource_view)
+// in its state; DestroyResource reports it going
+void ReportResource(D12Resource &resource);
+// a resource's view (the shader-visible heap's slot) drawn over the whole of a
+// target (its render target view, its format and samples), turned over (the
+// first row the last), with the camera's copy's shaders: the effects' image to
+// and from the back buffer's row order (RQD3D12Texture.cpp). The source is
+// left in the pixel shader's state, the target in the render target's. False
+// if the copy shaders aren't there
+bool CopyTurnedOver(D12Resource &source, D12Resource &target,
+                    D3D12_CPU_DESCRIPTOR_HANDLE targetView);
 const char *ResultText(HRESULT result);
 
 // the root signature every pipeline state is made with (RQD3D12State.cpp):

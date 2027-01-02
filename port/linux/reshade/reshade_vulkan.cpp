@@ -40,7 +40,6 @@
 
 // runtime_manager.cpp's and reshade_host.cpp's
 extern std::shared_mutex g_runtimes_mutex;
-extern HMODULE g_module_handle;
 extern std::vector<reshade::runtime *> g_runtimes;
 
 // ReShade's layer deletes its objects' twins as they are (their destructors
@@ -62,17 +61,10 @@ public:
       ms_EffectsDepthView;
   static uint32_t ms_nEffectsWidth, ms_nEffectsHeight;
   static VkFormat ms_EffectsColourFormat, ms_EffectsDepthFormat;
-  // the depth view the effects were last given as DEPTH, and whether the
-  // runtime was loading at the last frame (its uniforms are new after)
-  static uint64_t ms_nBoundDepth;
-  static bool ms_bWasLoading;
-  // effects were drawn this frame (where the scene ends)
-  static bool ms_bEffectsDrawn;
 
   static void LoadDispatch(const PortReShadeVulkanDevice &device,
                            GladVulkanContext &table);
   static void DestroyEffectsImages();
-  static void SetDepthReady(reshade::runtime *runtime, bool ready);
   static reshade::api::command_list *CommandList(void *commandBuffer);
 
   // a non-dispatchable handle from its 64 bits (a pointer on 64-bit builds, an
@@ -100,9 +92,6 @@ reshade::api::resource_view CReShadeVulkan::ms_EffectsTarget,
 uint32_t CReShadeVulkan::ms_nEffectsWidth, CReShadeVulkan::ms_nEffectsHeight;
 VkFormat CReShadeVulkan::ms_EffectsColourFormat,
     CReShadeVulkan::ms_EffectsDepthFormat;
-uint64_t CReShadeVulkan::ms_nBoundDepth;
-bool CReShadeVulkan::ms_bWasLoading;
-bool CReShadeVulkan::ms_bEffectsDrawn;
 
 // ---- the device ----
 
@@ -344,10 +333,7 @@ bool PortReShadeVulkanOpen(const PortReShadeVulkanDevice &device) {
   impl->_primary_graphics_queue = queueImpl;
   impl->_primary_graphics_queue_family_index = device.queueFamily;
   CReShadeVulkan::ms_pQueue = queueImpl;
-  size_t numAddons = 0;
-  for (const reshade::addon_info &info : reshade::addon_loaded_info)
-    if (info.handle && info.handle != g_module_handle)
-      numAddons++;
+  const size_t numAddons = CReShadeHost::AddonCount();
   PortLogInfo("reshade: ReShade (embedded) on the Vulkan device, %zu add-on%s "
               "loaded\n",
               numAddons, numAddons == 1 ? "" : "s");
@@ -398,7 +384,7 @@ void PortReShadeVulkanSwapchain(uint64_t swapchain, const void *createInfo,
       CReShadeVulkan::FromBits<VkSwapchainKHR>(swapchain);
   if (!swapchainImpl) {
     swapchainImpl = new object_data<VK_OBJECT_TYPE_SWAPCHAIN_KHR>(
-        impl, handle, info, CReShadeHost::ms_pWindow);
+        impl, handle, info, static_cast<HWND>(CReShadeHost::ms_pWindow));
     CReShadeVulkan::ms_pSwapchain = swapchainImpl;
     size_t before;
     {
@@ -635,7 +621,7 @@ void CReShadeVulkan::DestroyEffectsImages() {
   ms_pQueue->wait_idle();
   if (reshade::runtime *runtime = CReShadeHost::ms_pRuntime)
     runtime->update_texture_bindings("DEPTH", {0}, {0});
-  ms_nBoundDepth = 0;
+  CReShadeHost::ms_nBoundDepth = 0;
   ms_pDevice->destroy_resource_view(ms_EffectsTarget);
   ms_pDevice->destroy_resource_view(ms_EffectsTargetSrgb);
   ms_pDevice->destroy_resource_view(ms_EffectsDepthView);
@@ -726,39 +712,6 @@ bool PortReShadeVulkanEffectsImages(uint32_t width, uint32_t height,
   return true;
 }
 
-// bufready_depth's uniforms (the effects that ask whether there's a depth
-// buffer, as the Generic Depth add-on sets them)
-void CReShadeVulkan::SetDepthReady(reshade::runtime *runtime, bool ready) {
-  runtime->enumerate_uniform_variables(
-      nullptr,
-      [](reshade::api::effect_runtime *effects,
-         reshade::api::effect_uniform_variable variable, void *user) {
-        char source[32] = "";
-        size_t size = sizeof(source);
-        if (effects->get_annotation_string_from_uniform_variable(
-                variable, "source", source, &size) &&
-            std::strcmp(source, "bufready_depth") == 0)
-          effects->set_uniform_value_bool(variable, *static_cast<bool *>(user));
-      },
-      &ready);
-}
-
-bool PortReShadeVulkanEffectsWanted() {
-  reshade::runtime *runtime = CReShadeHost::ms_pRuntime;
-  if (!runtime || runtime->is_loading() || !runtime->get_effects_state())
-    return false;
-  bool any = false;
-  runtime->enumerate_techniques(
-      nullptr,
-      [](reshade::api::effect_runtime *effects,
-         reshade::api::effect_technique technique, void *user) {
-        if (effects->get_technique_state(technique))
-          *static_cast<bool *>(user) = true;
-      },
-      &any);
-  return any;
-}
-
 bool PortReShadeVulkanRenderEffects(void *commandBuffer, uint64_t colourImage,
                                     uint64_t depthView) {
   reshade::runtime *runtime = CReShadeHost::ms_pRuntime;
@@ -768,19 +721,12 @@ bool PortReShadeVulkanRenderEffects(void *commandBuffer, uint64_t colourImage,
   if (!list)
     return false;
   // the scene's depth, as the game hands it over (no Generic Depth add-on)
-  const bool loading = runtime->is_loading();
-  if (depthView != CReShadeVulkan::ms_nBoundDepth ||
-      (CReShadeVulkan::ms_bWasLoading && !loading)) {
-    runtime->update_texture_bindings("DEPTH", {depthView}, {depthView});
-    CReShadeVulkan::SetDepthReady(runtime, depthView != 0);
-    CReShadeVulkan::ms_nBoundDepth = depthView;
-  }
-  CReShadeVulkan::ms_bWasLoading = loading;
+  CReShadeHost::BindDepth(runtime, depthView);
   runtime->render_effects(list, CReShadeVulkan::ms_EffectsTarget,
                           CReShadeVulkan::ms_EffectsTargetSrgb.handle
                               ? CReShadeVulkan::ms_EffectsTargetSrgb
                               : CReShadeVulkan::ms_EffectsTarget);
-  CReShadeVulkan::ms_bEffectsDrawn = true;
+  CReShadeHost::ms_bEffectsDrawn = true;
   return true;
 }
 
@@ -800,9 +746,9 @@ uint64_t PortReShadeVulkanPresent(uint32_t imageIndex, uint64_t waitSemaphore) {
   // runtime is told they're done, so the present doesn't draw them over the
   // HUD and the menus
   reshade::runtime *runtime = CReShadeHost::ms_pRuntime;
-  if (runtime && !CReShadeVulkan::ms_bEffectsDrawn)
+  if (runtime && !CReShadeHost::ms_bEffectsDrawn)
     runtime->render_effects(queueImpl->get_immediate_command_list(), {0}, {0});
-  CReShadeVulkan::ms_bEffectsDrawn = false;
+  CReShadeHost::ms_bEffectsDrawn = false;
   reshade::present_effect_runtime(swapchainImpl);
   // the overlay's commands, after the frame's (vkQueuePresentKHR's hook)
   VkSemaphore wait = CReShadeVulkan::FromBits<VkSemaphore>(waitSemaphore);

@@ -21,6 +21,9 @@
 #include "../RQVector.h"
 #include "../vulkan/RQVKGLSL.h"
 #include "RQD3D12.h"
+#if defined(GTASA_PORT_RESHADE)
+#include "../../../../../reshade/reshade_host.h" // #6241: ReShade (embedded)
+#endif
 
 // defined in DXTTextureSwizzler.cpp
 void *ConvertDXTToRaw8888(const void *src, RQTextureFormat format,
@@ -393,6 +396,13 @@ void BindTarget() {
     dsv = CpuDescriptor(HEAP_DSV, depth->dsv);
   Cmd()->OMSetRenderTargets(1, &rtv, FALSE, depth ? &dsv : nullptr);
   targetBound = true;
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the add-ons' bind_render_targets_and_depth_stencil
+  if (reshadeActive) {
+    const uintptr_t colourView = rtv.ptr;
+    PortReShadeD3D12BindTargets(Cmd(), 1, &colourView, depth ? dsv.ptr : 0);
+  }
+#endif
 }
 
 } // namespace d12
@@ -660,6 +670,7 @@ static void MakeTargetColour(D12RenderTarget *target) {
   d12::device->CreateRenderTargetView(
       texture->image.resource, nullptr,
       d12::CpuDescriptor(d12::HEAP_RTV, texture->image.rtv));
+  d12::ReportResource(texture->image); // #6241
   static const float transparent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
   d12::Cmd()->ClearRenderTargetView(
       d12::CpuDescriptor(d12::HEAP_RTV, texture->image.rtv), transparent, 0,
@@ -684,6 +695,7 @@ static void MakeTargetDepth(D12RenderTarget *target) {
   d12::device->CreateDepthStencilView(
       target->depth.resource, nullptr,
       d12::CpuDescriptor(d12::HEAP_DSV, target->depth.dsv));
+  d12::ReportResource(target->depth); // #6241
   d12::Cmd()->ClearDepthStencilView(
       d12::CpuDescriptor(d12::HEAP_DSV, target->depth.dsv),
       D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, nullptr);
@@ -957,6 +969,81 @@ void RQ_Command_rqTextureFromBackBuffer(char *&qData) {
   d12::TargetChanged();
 }
 
+// #6241: ReShade's effects' image to and from the back buffer's row order
+// (RQD3D12Effects.cpp), as rqTextureFromBackBuffer's copy: a strip of four
+// corners with the copy shaders, nearest, every channel
+bool d12::CopyTurnedOver(D12Resource &source, D12Resource &target,
+                         D3D12_CPU_DESCRIPTOR_HANDLE targetView) {
+  // a pipeline state for each format and count of samples the targets have
+  static std::map<std::pair<unsigned, unsigned>, ID3D12PipelineState *>
+      pipelines;
+  const std::pair<unsigned, unsigned> key((unsigned)target.format,
+                                          target.samples ? target.samples : 1);
+  std::map<std::pair<unsigned, unsigned>, ID3D12PipelineState *>::iterator
+      found = pipelines.find(key);
+  if (found == pipelines.end())
+    found = pipelines
+                .insert(std::make_pair(
+                    key, d12::UtilityPipeline(vk::copyVertex, vk::copyPixel,
+                                              target.format, 0xf, key.second)))
+                .first;
+  ID3D12PipelineState *pipeline = found->second;
+  if (!pipeline || source.srv == ~0u)
+    return false;
+  // (x0, y0), (x1, y0), (x0, y1), (x1, y1): the target's top row samples the
+  // source's bottom one (the vertex shaders flip y, RQDXBC.h)
+  struct {
+    float position[4][4];
+    float uv[4][4];
+  } corners;
+  for (int i = 0; i < 4; i++) {
+    const float x = (i & 1) ? 1.0f : 0.0f, y = (i & 2) ? 1.0f : 0.0f;
+    corners.position[i][0] = x * 2.0f - 1.0f;
+    corners.position[i][1] = -(1.0f - y * 2.0f);
+    corners.position[i][2] = 0.0f;
+    corners.position[i][3] = 1.0f;
+    corners.uv[i][0] = x;
+    corners.uv[i][1] = 1.0f - y;
+    corners.uv[i][2] = corners.uv[i][3] = 0.0f;
+  }
+  D12Slice slice = d12::Allocate(
+      sizeof(corners), D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
+  memcpy(slice.mapped, &corners, sizeof(corners));
+  d12::Transition(source, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  d12::Transition(target, D3D12_RESOURCE_STATE_RENDER_TARGET);
+  d12::FlushBarriers();
+  ID3D12GraphicsCommandList *cmd = d12::Cmd();
+  cmd->OMSetRenderTargets(1, &targetView, FALSE, nullptr);
+  D3D12_VIEWPORT viewport = {
+      0.0f, 0.0f, (float)target.width, (float)target.height, 0.0f, 1.0f};
+  D3D12_RECT scissor = {0, 0, (LONG)target.width, (LONG)target.height};
+  cmd->RSSetViewports(1, &viewport);
+  cmd->RSSetScissorRects(1, &scissor);
+  cmd->SetGraphicsRootSignature(d12::rootSignature);
+  cmd->SetPipelineState(pipeline);
+  cmd->SetGraphicsRootConstantBufferView(d12::ROOT_UNIFORMS, slice.gpu);
+  cmd->SetGraphicsRootDescriptorTable(
+      d12::ROOT_TEXTURES, d12::GpuDescriptor(d12::HEAP_SRV, source.srv));
+  cmd->SetGraphicsRootDescriptorTable(
+      d12::ROOT_SAMPLERS,
+      d12::GpuDescriptor(d12::HEAP_SAMPLER, d12::NearestSampler()));
+  for (unsigned slot = 1; slot < 3; slot++) {
+    cmd->SetGraphicsRootDescriptorTable(d12::ROOT_TEXTURES + slot,
+                                        d12::TextureView(slot));
+    cmd->SetGraphicsRootDescriptorTable(d12::ROOT_SAMPLERS + slot,
+                                        d12::TextureSampler(slot));
+  }
+  const float unscaled[d12::SCALE_COUNT] = {};
+  cmd->SetGraphicsRoot32BitConstants(d12::ROOT_SCALES, d12::SCALE_COUNT,
+                                     unscaled, 0);
+  cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+  cmd->DrawInstanced(4, 1, 0, 0);
+  // the draws after it set their state again
+  d12::InvalidateState();
+  d12::TargetChanged();
+  return true;
+}
+
 void RQ_Command_rqTargetViewport(char *&qData) {
   int x = RQ_PopFromQueue<int>(qData);
   int y = RQ_PopFromQueue<int>(qData);
@@ -1016,6 +1103,22 @@ void RQ_Command_rqTargetClear(char *&qData) {
       return;
   }
   d12::BindTarget();
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the add-ons' clear_render_target_view and clear_depth_stencil_view
+  if (d12::reshadeActive) {
+    if (flags & CC_Color)
+      PortReShadeD3D12ClearColour(
+          d12::Cmd(), d12::CpuDescriptor(d12::HEAP_RTV, color->rtv).ptr,
+          clearColor->arr);
+    if (depthFlags) {
+      const uint8_t stencilValue = (uint8_t)stencil;
+      PortReShadeD3D12ClearDepth(
+          d12::Cmd(), d12::CpuDescriptor(d12::HEAP_DSV, depth->dsv).ptr,
+          (depthFlags & D3D12_CLEAR_FLAG_DEPTH) ? &clearDepth : nullptr,
+          (depthFlags & D3D12_CLEAR_FLAG_STENCIL) ? &stencilValue : nullptr);
+    }
+  }
+#endif
   if (flags & CC_Color)
     d12::Cmd()->ClearRenderTargetView(
         d12::CpuDescriptor(d12::HEAP_RTV, color->rtv), clearColor->arr, 1,

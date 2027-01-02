@@ -395,8 +395,8 @@ const CUserSettings::KeyInfo CUserSettings::ms_aKeys[] = {
     {"Display", "ReShade",
      "ReShade (embedded, #6241, docs/reshade.md): 1 runs ReShade's effects, "
      "its overlay ([Bindings] RESHADE_OVERLAY) and its add-ons on the Vulkan "
-     "renderer (Linux x86-64 so far), 0 (the default) loads nothing of it; "
-     "read at the start"},
+     "renderer (Linux x86-64, Windows) and Direct3D 11 and 12 (Windows), 0 "
+     "(the default) loads nothing of it; read at the start"},
     {"Display", "PS2Visuals",
      "Display > Graphics' PS2 Visuals: 1 takes the PlayStation 2's look (its "
      "post effects and timecycp.dat's colours"

@@ -79,9 +79,9 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>d3d9.lib;dinput8.lib;ddraw.lib;dxguid.lib;strmiids.lib;winmm.lib;ws2_32.lib;d3dx9.lib;OpenAL32.lib;avformat.lib;avcodec.lib;avutil.lib;swresample.lib;SDL2.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>d3d9.lib;dinput8.lib;ddraw.lib;dxguid.lib;strmiids.lib;winmm.lib;ws2_32.lib;d3dx9.lib;OpenAL32.lib;avformat.lib;avcodec.lib;avutil.lib;swresample.lib;SDL2.lib;d3dcompiler.lib;version.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(MSBuildProjectDirectory)\..\..\build\windows-libs\d3dx\lib\x86;$(MSBuildProjectDirectory)\..\..\build\windows-libs\openal-soft\lib\x86;$(MSBuildProjectDirectory)\..\..\build\windows-libs\ffmpeg-x86\lib;$(MSBuildProjectDirectory)\..\..\build\windows-libs\sdl2\lib\x86;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <DelayLoadDLLs>d3d9.dll;dinput8.dll;ddraw.dll;SDL2.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <DelayLoadDLLs>d3d9.dll;dinput8.dll;ddraw.dll;SDL2.dll;D3DCompiler_47.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
     <Manifest>
@@ -116,9 +116,9 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>d3d9.lib;dinput8.lib;dxguid.lib;strmiids.lib;winmm.lib;ws2_32.lib;d3dx9.lib;OpenAL32.lib;avformat.lib;avcodec.lib;avutil.lib;swresample.lib;SDL2.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>d3d9.lib;dinput8.lib;dxguid.lib;strmiids.lib;winmm.lib;ws2_32.lib;d3dx9.lib;OpenAL32.lib;avformat.lib;avcodec.lib;avutil.lib;swresample.lib;SDL2.lib;d3dcompiler.lib;version.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(MSBuildProjectDirectory)\..\..\build\windows-libs\d3dx\lib\x64;$(MSBuildProjectDirectory)\..\..\build\windows-libs\openal-soft\lib\x64;$(MSBuildProjectDirectory)\..\..\build\windows-libs\ffmpeg-x64\lib;$(MSBuildProjectDirectory)\..\..\build\windows-libs\sdl2\lib\x64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <DelayLoadDLLs>d3d9.dll;dinput8.dll;SDL2.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <DelayLoadDLLs>d3d9.dll;dinput8.dll;SDL2.dll;D3DCompiler_47.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
     </Link>
     <Manifest>
       <AdditionalManifestFiles>$(MSBuildProjectDirectory)\..\..\src\Game\win\gta_sa.manifest;%(AdditionalManifestFiles)</AdditionalManifestFiles>
@@ -610,7 +610,10 @@
       <ForcedIncludeFiles></ForcedIncludeFiles>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\win\NetworkPC.cpp" />
-    <ClCompile Include="..\..\src\Game\win\osw.cpp" />
+    <!-- #6241: the window's messages given to ReShade (embedded)'s overlay first (port/linux/reshade/reshade_host.h) -->
+    <ClCompile Include="..\..\src\Game\win\osw.cpp">
+      <PreprocessorDefinitions>GTASA_PORT_RESHADE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\win\PadDevices.cpp" />
     <ClCompile Include="..\..\src\Game\win\protCheck.cpp" />
     <ClCompile Include="..\..\src\Game\win\UserFolder.cpp" />
@@ -1113,6 +1116,9 @@
     </ProjectReference>
     <ProjectReference Include="rq_gles2.vcxproj">
       <Project>{61DA4B01-758B-5AED-9926-416D48AAE7EB}</Project>
+    </ProjectReference>
+    <ProjectReference Include="reshade.vcxproj">
+      <Project>{7E1A3C5D-2B4F-5E60-9A71-8C3D4E5F6A7B}</Project>
     </ProjectReference>
     <ProjectReference Include="rq_vulkan.vcxproj">
       <Project>{4130C481-A4AE-56E4-940A-17C8D454302E}</Project>

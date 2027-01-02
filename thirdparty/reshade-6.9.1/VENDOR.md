@@ -2,7 +2,9 @@
 
 ReShade (embedded, #6241, [docs/reshade.md](../../docs/reshade.md)): ReShade's own runtime built into the engine, on the
 game's device, with its add-ons and no hooks. Compiled by `port/linux/reshade/reshade.cmake` (Linux x86-64, the
-Vulkan renderer) with the port's Win32 names (`port/linux/reshade/reshade_win32_compat.h`) and host files.
+Vulkan renderer) with the port's Win32 names (`port/linux/reshade/reshade_win32_compat.h`) and host files, and by
+`ide/vs2025/reshade.vcxproj` into the Windows exes (x86 and x64: the Direct3D 11, Direct3D 12 and Vulkan renderers)
+with Windows' own names and the same host files.
 
 - **Upstream:** <https://github.com/crosire/reshade>, commit `5d48777a8a48c2b331177a3f2578a0b01778bdf5` (v6.9.1,
   23 December 2026), GitHub's archive of it,
@@ -20,22 +22,30 @@ Vulkan renderer) with the port's Win32 names (`port/linux/reshade/reshade_win32_
   | `deps/vma` | GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator `0f1a757da579831283413295cc7f3b47eb521c77` | `5e72cb8b7f788cb5c9ae8195936fcbb3f4e9a0b14cdf9abb05e472891e9098cf` | MIT (`LICENSE.txt`) |
   | `deps/fpng` | richgel999/fpng `925796543b9d26b8edfcdcecd94c1dac280f29fc` | `471cefb6240b4fa84317d9b8820aac302ae00ed833a5386861b912144e63165b` | public domain / Unlicense (`README.md`: no licence file) |
   | `deps/jxl_simple_lossless` | kampidh/simple-lossless-encoder `8dc970fc771e35239db55dfbce8f46f83f8e9b73` (branch headers-and-color-profile) | `40897f3eed63b2419d4e2afb936c7abdba2df6e96ad3388f27b3260d1b6fb2f0` | BSD-3-Clause, libjxl's (`LICENSE`, `PATENTS`) |
+  | `deps/d3d12` | microsoft/DirectX-Headers `4f308ef5a88aa602c512e5a1bf47801db851d79c` (the Agility SDK's headers: `d3d12.h` and the four it includes) | `bd2eb7c9d0c4f5bf88dd9dc2bd317ad3e5ea663e95274cd6b3d05aaa190a491d` | MIT (`LICENSE`) |
   | `deps/glad` | crosire/glad `598a6360b32c3b9283bb9fc79b84ee4d737cac9e` (branch glad2) | `5abcb073f31bff5772cef9f386f5c7b10bf709738e9655e9adc988da84fc4fd3` | MIT (`LICENSE`: the generator's; its output is `thirdparty/reshade-6.9.1-glad`) |
 
 - **Taken:** ReShade's `LICENSE.md`, `README.md`, `include/` (the add-on API), the `source/` files of the runtime, the
-  overlay, the add-on manager, the effect compiler (not its DXBC and DXIL code generators), the state blocks and the
-  Vulkan and OpenGL backends' `*_impl_*` files; `res/resource.h`, the Fork Awesome icon font's header and data
+  overlay, the add-on manager, the effect compiler (not its DXIL code generator), the state blocks and the Direct3D 11,
+  Direct3D 12, Vulkan and OpenGL backends' `*_impl_*` files; for the Windows exes also Direct3D 11's
+  `d3d11_extensions.*` (NVAPI looked up), Direct3D 12's `descriptor_heap.hpp` and `d3d12_resource_call_vtable.inl`,
+  the hook manager's two headers (`hook.hpp`, `hook_manager.hpp`: the Direct3D 12 backend asks whether DXGI is
+  hooked, and the host says no), `com_ptr.hpp`, `com_utils.hpp`, `platform_utils_windows.cpp` and the DXBC code
+  generator (`effect_codegen_dxbc.cpp`, D3DCompile); `res/resource.h`, the Fork Awesome icon font's header and data
   (`res/fonts/forkawesome.h`, `.inl`; SIL OFL 1.1), the overlay's SPIR-V and GLSL shaders and the GL mipmap shader
-  (`res/shaders/*.spv`, `*.glsl`), `res/main_icon_small.png`; `deps/imgui_config.*`, `deps/stb_impl.c`,
-  `deps/stb_image/` (ReShade's own); example `01-fps_limit` (the add-on the tests build) and `15-effect_runtime_sync` (built in, as upstream builds it); and of each submodule the
-  files the build compiles and includes, and its licence.
+  (`res/shaders/*.spv`, `*.glsl`), the HLSL shaders of the Direct3D backends (`copy_ps`, `fullscreen_vs`,
+  `imgui_ps_4_0`, `imgui_vs_4_0`, `imgui_hdr`, `mipmap_cs_5_0`: `tools/reshadewin.py` compiles them),
+  `res/main_icon_small.png`; `deps/imgui_config.*`, `deps/stb_impl.c`, `deps/stb_image/` (ReShade's own); example
+  `01-fps_limit` (the add-on the tests build) and `15-effect_runtime_sync` (built in, as upstream builds it); and of
+  each submodule the files the build compiles and includes, and its licence.
 - **Left out:** MinHook and every hook (`dll_main.cpp`, `hook*.cpp`, `windows/`, the per-API `*.cpp` and
-  `*_hooks_*.cpp`), the Direct3D 9 to 12, DXGI, D2D, DDraw, OpenVR and OpenXR code, `dll_log.cpp`,
-  `dll_resources.cpp`, `platform_utils_windows.cpp`, `runtime_gui_vr.cpp` (the host supplies them:
-  `port/linux/reshade/reshade_host.cpp`), the `.rc` files and translations, the Direct3D shaders, the tools, the
-  build systems, the setup, the other examples, and the submodules' tests, docs and backends. `res/version.h`,
-  which upstream's PowerShell writes, is written by `reshade.cmake`.
-- **Our changes** are patches, `thirdparty/patches/reshade-6.9.1/*.patch` (eight, 60-odd lines: each says what and
+  `*_hooks_*.cpp`, and the Direct3D 11 and 12 wrappers of the hooked objects), the Direct3D 9 and 10 backends, DXGI,
+  D2D, DDraw, OpenVR and OpenXR code, `dll_log.cpp`, `dll_resources.cpp`, `runtime_gui_vr.cpp` (the host supplies
+  them: `port/linux/reshade/reshade_host.cpp`; off Windows `platform_utils_windows.cpp` too), the `.rc` files and
+  translations, the Direct3D 9 shaders, the tools, the build systems, the setup, the other examples, and the
+  submodules' tests, docs and backends. `res/version.h`, which upstream's PowerShell writes, is written by
+  `reshade.cmake` (and by `tools/reshadewin.py` for the Windows exes, `port/windows/reshade/version.h`).
+- **Our changes** are patches, `thirdparty/patches/reshade-6.9.1/*.patch` (eight, a hundred-odd lines: each says what and
   why), applied by `tools/libsource.py` into `thirdparty/prepared/reshade-6.9.1/` (only the files they change, and
   `include/` whole); the build puts that folder ahead of this one.
 - **Licence:** BSD-3-Clause (`LICENSE.md`; the API headers BSD-3-Clause OR MIT), © Patrick Mours (crosire). Clause

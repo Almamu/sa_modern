@@ -186,6 +186,21 @@ jobs:
           for f in ide/vs2025/licences/ffmpeg-${{ matrix.arch }}/*; do cp "$f" "$dir/licences/$(basename "$f").txt"; done
           cp "$libs/d3dx/LICENSE.txt" "$dir/licences/D3DX9-LICENSE.txt"
           cp "$libs/sdl2/LICENSE.txt" "$dir/licences/SDL2-LICENSE.txt"
+          # ReShade (embedded, #6241, docs/reshade.md): built into the exe, with its libraries' licences (as the Linux
+          # package's) and Microsoft's DirectX-Headers', which its Direct3D 12 backend is compiled against
+          r=thirdparty/reshade-6.9.1
+          cp "$r/LICENSE.md" "$dir/licences/ReShade-LICENSE.txt"
+          cp "$r/deps/imgui/LICENSE.txt" "$dir/licences/ReShade-imgui-LICENSE.txt"
+          cp "$r/deps/stb/LICENSE" "$dir/licences/ReShade-stb-LICENSE.txt"
+          cp "$r/deps/stb_image_resize/LICENSE" "$dir/licences/ReShade-stb_image_resize-LICENSE.txt"
+          cp "$r/deps/utfcpp/LICENSE" "$dir/licences/ReShade-utfcpp-LICENSE.txt"
+          cp "$r/deps/spirv/LICENSE" "$dir/licences/ReShade-SPIRV-Headers-LICENSE.txt"
+          cp "$r/deps/vma/LICENSE.txt" "$dir/licences/ReShade-VulkanMemoryAllocator-LICENSE.txt"
+          cp "$r/deps/fpng/README.md" "$dir/licences/ReShade-fpng-README.txt"
+          cp "$r/deps/jxl_simple_lossless/LICENSE" "$dir/licences/ReShade-jxl-LICENSE.txt"
+          cp "$r/deps/jxl_simple_lossless/PATENTS" "$dir/licences/ReShade-jxl-PATENTS.txt"
+          cp "$r/deps/glad/LICENSE" "$dir/licences/ReShade-glad-LICENSE.txt"
+          cp "$r/deps/d3d12/LICENSE" "$dir/licences/ReShade-DirectX-Headers-LICENSE.txt"
           cp .github/release/windows-${{ matrix.arch }}.txt "$dir/README.txt"
           cp LICENSE "$dir/LICENSE.txt"
           (cd "$RUNNER_TEMP" && 7z a -tzip -mx=9 -bd -bso0 "$NAME.zip" "$NAME")

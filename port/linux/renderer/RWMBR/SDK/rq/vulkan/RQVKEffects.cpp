@@ -88,7 +88,7 @@ void VKEffects::Barrier(VkImage image, VkImageAspectFlags aspect,
 }
 
 void EffectsDepth() {
-  if (!reshadeActive || !PortReShadeVulkanEffectsWanted())
+  if (!reshadeActive || !PortReShadeEffectsWanted())
     return;
   VKImage *depth = BackDepth();
   if (!depth->image || !VKEffects::Images())
@@ -171,7 +171,7 @@ void EffectsDepth() {
 }
 
 void EffectsRun() {
-  if (!reshadeActive || !PortReShadeVulkanEffectsWanted())
+  if (!reshadeActive || !PortReShadeEffectsWanted())
     return;
   Cmd();
   EndRendering();

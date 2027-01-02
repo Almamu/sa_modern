@@ -5,7 +5,7 @@
  *
  * Generator: C/C++
  * Specification: vk
- * Extensions: 54
+ * Extensions: 58
  *
  * APIs:
  *  - vulkan=1.4
@@ -19,10 +19,10 @@
  *  - ON_DEMAND = False
  *
  * Commandline:
- *    --api='vulkan=1.4' --extensions='VK_EXT_conservative_rasterization,VK_EXT_custom_border_color,VK_EXT_debug_utils,VK_EXT_descriptor_indexing,VK_EXT_extended_dynamic_state,VK_EXT_extended_dynamic_state2,VK_EXT_extended_dynamic_state3,VK_EXT_graphics_pipeline_library,VK_EXT_host_query_reset,VK_EXT_index_type_uint8,VK_EXT_load_store_op_none,VK_EXT_mesh_shader,VK_EXT_multi_draw,VK_EXT_private_data,VK_EXT_swapchain_colorspace,VK_EXT_tooling_info,VK_EXT_transform_feedback,VK_KHR_acceleration_structure,VK_KHR_bind_memory2,VK_KHR_buffer_device_address,VK_KHR_copy_commands2,VK_KHR_create_renderpass2,VK_KHR_dedicated_allocation,VK_KHR_deferred_host_operations,VK_KHR_depth_stencil_resolve,VK_KHR_descriptor_update_template,VK_KHR_device_group,VK_KHR_display_swapchain,VK_KHR_draw_indirect_count,VK_KHR_dynamic_rendering,VK_KHR_external_memory_capabilities,VK_KHR_format_feature_flags2,VK_KHR_get_memory_requirements2,VK_KHR_get_physical_device_properties2,VK_KHR_image_format_list,VK_KHR_incremental_present,VK_KHR_maintenance10,VK_KHR_maintenance4,VK_KHR_maintenance5,VK_KHR_maintenance9,VK_KHR_pipeline_library,VK_KHR_present_id,VK_KHR_present_wait,VK_KHR_push_descriptor,VK_KHR_ray_tracing_maintenance1,VK_KHR_ray_tracing_pipeline,VK_KHR_sampler_mirror_clamp_to_edge,VK_KHR_surface,VK_KHR_swapchain,VK_KHR_swapchain_maintenance1,VK_KHR_swapchain_mutable_format,VK_KHR_synchronization2,VK_KHR_timeline_semaphore,VK_NV_present_metering' c --mx
+ *    --api='vulkan=1.4' --extensions='VK_EXT_conservative_rasterization,VK_EXT_custom_border_color,VK_EXT_debug_utils,VK_EXT_descriptor_indexing,VK_EXT_extended_dynamic_state,VK_EXT_extended_dynamic_state2,VK_EXT_extended_dynamic_state3,VK_EXT_full_screen_exclusive,VK_EXT_graphics_pipeline_library,VK_EXT_host_query_reset,VK_EXT_index_type_uint8,VK_EXT_load_store_op_none,VK_EXT_mesh_shader,VK_EXT_multi_draw,VK_EXT_private_data,VK_EXT_swapchain_colorspace,VK_EXT_tooling_info,VK_EXT_transform_feedback,VK_KHR_acceleration_structure,VK_KHR_bind_memory2,VK_KHR_buffer_device_address,VK_KHR_copy_commands2,VK_KHR_create_renderpass2,VK_KHR_dedicated_allocation,VK_KHR_deferred_host_operations,VK_KHR_depth_stencil_resolve,VK_KHR_descriptor_update_template,VK_KHR_device_group,VK_KHR_display_swapchain,VK_KHR_draw_indirect_count,VK_KHR_dynamic_rendering,VK_KHR_external_memory_capabilities,VK_KHR_external_memory_win32,VK_KHR_external_semaphore_win32,VK_KHR_format_feature_flags2,VK_KHR_get_memory_requirements2,VK_KHR_get_physical_device_properties2,VK_KHR_image_format_list,VK_KHR_incremental_present,VK_KHR_maintenance10,VK_KHR_maintenance4,VK_KHR_maintenance5,VK_KHR_maintenance9,VK_KHR_pipeline_library,VK_KHR_present_id,VK_KHR_present_wait,VK_KHR_push_descriptor,VK_KHR_ray_tracing_maintenance1,VK_KHR_ray_tracing_pipeline,VK_KHR_sampler_mirror_clamp_to_edge,VK_KHR_surface,VK_KHR_swapchain,VK_KHR_swapchain_maintenance1,VK_KHR_swapchain_mutable_format,VK_KHR_synchronization2,VK_KHR_timeline_semaphore,VK_KHR_win32_surface,VK_NV_present_metering' c --mx
  *
  * Online:
- *    http://glad.sh/#api=vulkan%3D1.4&extensions=VK_EXT_conservative_rasterization%2CVK_EXT_custom_border_color%2CVK_EXT_debug_utils%2CVK_EXT_descriptor_indexing%2CVK_EXT_extended_dynamic_state%2CVK_EXT_extended_dynamic_state2%2CVK_EXT_extended_dynamic_state3%2CVK_EXT_graphics_pipeline_library%2CVK_EXT_host_query_reset%2CVK_EXT_index_type_uint8%2CVK_EXT_load_store_op_none%2CVK_EXT_mesh_shader%2CVK_EXT_multi_draw%2CVK_EXT_private_data%2CVK_EXT_swapchain_colorspace%2CVK_EXT_tooling_info%2CVK_EXT_transform_feedback%2CVK_KHR_acceleration_structure%2CVK_KHR_bind_memory2%2CVK_KHR_buffer_device_address%2CVK_KHR_copy_commands2%2CVK_KHR_create_renderpass2%2CVK_KHR_dedicated_allocation%2CVK_KHR_deferred_host_operations%2CVK_KHR_depth_stencil_resolve%2CVK_KHR_descriptor_update_template%2CVK_KHR_device_group%2CVK_KHR_display_swapchain%2CVK_KHR_draw_indirect_count%2CVK_KHR_dynamic_rendering%2CVK_KHR_external_memory_capabilities%2CVK_KHR_format_feature_flags2%2CVK_KHR_get_memory_requirements2%2CVK_KHR_get_physical_device_properties2%2CVK_KHR_image_format_list%2CVK_KHR_incremental_present%2CVK_KHR_maintenance10%2CVK_KHR_maintenance4%2CVK_KHR_maintenance5%2CVK_KHR_maintenance9%2CVK_KHR_pipeline_library%2CVK_KHR_present_id%2CVK_KHR_present_wait%2CVK_KHR_push_descriptor%2CVK_KHR_ray_tracing_maintenance1%2CVK_KHR_ray_tracing_pipeline%2CVK_KHR_sampler_mirror_clamp_to_edge%2CVK_KHR_surface%2CVK_KHR_swapchain%2CVK_KHR_swapchain_maintenance1%2CVK_KHR_swapchain_mutable_format%2CVK_KHR_synchronization2%2CVK_KHR_timeline_semaphore%2CVK_NV_present_metering&generator=c&options=MX
+ *    http://glad.sh/#api=vulkan%3D1.4&extensions=VK_EXT_conservative_rasterization%2CVK_EXT_custom_border_color%2CVK_EXT_debug_utils%2CVK_EXT_descriptor_indexing%2CVK_EXT_extended_dynamic_state%2CVK_EXT_extended_dynamic_state2%2CVK_EXT_extended_dynamic_state3%2CVK_EXT_full_screen_exclusive%2CVK_EXT_graphics_pipeline_library%2CVK_EXT_host_query_reset%2CVK_EXT_index_type_uint8%2CVK_EXT_load_store_op_none%2CVK_EXT_mesh_shader%2CVK_EXT_multi_draw%2CVK_EXT_private_data%2CVK_EXT_swapchain_colorspace%2CVK_EXT_tooling_info%2CVK_EXT_transform_feedback%2CVK_KHR_acceleration_structure%2CVK_KHR_bind_memory2%2CVK_KHR_buffer_device_address%2CVK_KHR_copy_commands2%2CVK_KHR_create_renderpass2%2CVK_KHR_dedicated_allocation%2CVK_KHR_deferred_host_operations%2CVK_KHR_depth_stencil_resolve%2CVK_KHR_descriptor_update_template%2CVK_KHR_device_group%2CVK_KHR_display_swapchain%2CVK_KHR_draw_indirect_count%2CVK_KHR_dynamic_rendering%2CVK_KHR_external_memory_capabilities%2CVK_KHR_external_memory_win32%2CVK_KHR_external_semaphore_win32%2CVK_KHR_format_feature_flags2%2CVK_KHR_get_memory_requirements2%2CVK_KHR_get_physical_device_properties2%2CVK_KHR_image_format_list%2CVK_KHR_incremental_present%2CVK_KHR_maintenance10%2CVK_KHR_maintenance4%2CVK_KHR_maintenance5%2CVK_KHR_maintenance9%2CVK_KHR_pipeline_library%2CVK_KHR_present_id%2CVK_KHR_present_wait%2CVK_KHR_push_descriptor%2CVK_KHR_ray_tracing_maintenance1%2CVK_KHR_ray_tracing_pipeline%2CVK_KHR_sampler_mirror_clamp_to_edge%2CVK_KHR_surface%2CVK_KHR_swapchain%2CVK_KHR_swapchain_maintenance1%2CVK_KHR_swapchain_mutable_format%2CVK_KHR_synchronization2%2CVK_KHR_timeline_semaphore%2CVK_KHR_win32_surface%2CVK_NV_present_metering&generator=c&options=MX
  *
  */
 
@@ -178,6 +178,14 @@ typedef void (*GLADpostcallback)(void *ret, const char *name, GLADapiproc apipro
 #define VK_EXT_EXTENDED_DYNAMIC_STATE_3_SPEC_VERSION 2
 #define VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME "VK_EXT_extended_dynamic_state"
 #define VK_EXT_EXTENDED_DYNAMIC_STATE_SPEC_VERSION 1
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+#define VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME "VK_EXT_full_screen_exclusive"
+
+#endif
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+#define VK_EXT_FULL_SCREEN_EXCLUSIVE_SPEC_VERSION 4
+
+#endif
 #define VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME "VK_EXT_graphics_pipeline_library"
 #define VK_EXT_GRAPHICS_PIPELINE_LIBRARY_SPEC_VERSION 1
 #define VK_EXT_HOST_QUERY_RESET_EXTENSION_NAME "VK_EXT_host_query_reset"
@@ -227,6 +235,22 @@ typedef void (*GLADpostcallback)(void *ret, const char *name, GLADapiproc apipro
 #define VK_KHR_DYNAMIC_RENDERING_SPEC_VERSION 1
 #define VK_KHR_EXTERNAL_MEMORY_CAPABILITIES_EXTENSION_NAME "VK_KHR_external_memory_capabilities"
 #define VK_KHR_EXTERNAL_MEMORY_CAPABILITIES_SPEC_VERSION 1
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+#define VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME "VK_KHR_external_memory_win32"
+
+#endif
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+#define VK_KHR_EXTERNAL_MEMORY_WIN32_SPEC_VERSION 1
+
+#endif
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+#define VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME "VK_KHR_external_semaphore_win32"
+
+#endif
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+#define VK_KHR_EXTERNAL_SEMAPHORE_WIN32_SPEC_VERSION 1
+
+#endif
 #define VK_KHR_FORMAT_FEATURE_FLAGS_2_EXTENSION_NAME "VK_KHR_format_feature_flags2"
 #define VK_KHR_FORMAT_FEATURE_FLAGS_2_SPEC_VERSION 2
 #define VK_KHR_GET_MEMORY_REQUIREMENTS_2_EXTENSION_NAME "VK_KHR_get_memory_requirements2"
@@ -271,6 +295,14 @@ typedef void (*GLADpostcallback)(void *ret, const char *name, GLADapiproc apipro
 #define VK_KHR_SYNCHRONIZATION_2_SPEC_VERSION 1
 #define VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME "VK_KHR_timeline_semaphore"
 #define VK_KHR_TIMELINE_SEMAPHORE_SPEC_VERSION 2
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+#define VK_KHR_WIN32_SURFACE_EXTENSION_NAME "VK_KHR_win32_surface"
+
+#endif
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+#define VK_KHR_WIN32_SURFACE_SPEC_VERSION 6
+
+#endif
 #define VK_LOD_CLAMP_NONE 1000.0F
 #define VK_LUID_SIZE 8
 #define VK_LUID_SIZE_KHR 8
@@ -297,6 +329,38 @@ typedef void (*GLADpostcallback)(void *ret, const char *name, GLADapiproc apipro
 
 
 #include "vk_platform.h"
+#if defined(VK_USE_PLATFORM_WIN32_KHR) || defined(VK_USE_PLATFORM_WIN32_KHR) || defined(VK_USE_PLATFORM_WIN32_KHR) || defined(VK_USE_PLATFORM_WIN32_KHR)
+#include <windows.h>
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR) || defined(VK_USE_PLATFORM_WIN32_KHR)
+
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR) || defined(VK_USE_PLATFORM_WIN32_KHR)
+
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR) || defined(VK_USE_PLATFORM_WIN32_KHR)
+
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR) || defined(VK_USE_PLATFORM_WIN32_KHR)
+
+#endif
+
 #define VK_MAKE_VERSION(major, minor, patch) \
     ((((uint32_t)(major)) << 22U) | (((uint32_t)(minor)) << 12U) | ((uint32_t)(patch)))
 #define VK_VERSION_MAJOR(version) ((uint32_t)(version) >> 22U)
@@ -1250,6 +1314,7 @@ typedef enum VkResult {
     VK_ERROR_OUT_OF_DATE_KHR = -1000001004,
     VK_ERROR_INCOMPATIBLE_DISPLAY_KHR = -1000003001,
     VK_ERROR_FRAGMENTATION_EXT = VK_ERROR_FRAGMENTATION,
+    VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT = -1000255000,
     VK_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS_KHR = VK_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS,
     VK_THREAD_IDLE_KHR = 1000268000,
     VK_THREAD_DONE_KHR = 1000268001,
@@ -1576,6 +1641,7 @@ typedef enum VkStructureType {
     VK_STRUCTURE_TYPE_DEVICE_GROUP_PRESENT_INFO_KHR = 1000060011,
     VK_STRUCTURE_TYPE_DEVICE_GROUP_SWAPCHAIN_CREATE_INFO_KHR = 1000060012,
     VK_STRUCTURE_TYPE_DISPLAY_PRESENT_INFO_KHR = 1000003000,
+    VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR = 1000009000,
     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_FEATURES_EXT = 1000028000,
     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_PROPERTIES_EXT = 1000028001,
     VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_STREAM_CREATE_INFO_EXT = 1000028002,
@@ -1605,6 +1671,14 @@ typedef enum VkStructureType {
     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO_KHR = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO,
     VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES_KHR = VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES,
     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES_KHR = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES,
+    VK_STRUCTURE_TYPE_IMPORT_MEMORY_WIN32_HANDLE_INFO_KHR = 1000073000,
+    VK_STRUCTURE_TYPE_EXPORT_MEMORY_WIN32_HANDLE_INFO_KHR = 1000073001,
+    VK_STRUCTURE_TYPE_MEMORY_WIN32_HANDLE_PROPERTIES_KHR = 1000073002,
+    VK_STRUCTURE_TYPE_MEMORY_GET_WIN32_HANDLE_INFO_KHR = 1000073003,
+    VK_STRUCTURE_TYPE_IMPORT_SEMAPHORE_WIN32_HANDLE_INFO_KHR = 1000078000,
+    VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_WIN32_HANDLE_INFO_KHR = 1000078001,
+    VK_STRUCTURE_TYPE_D3D12_FENCE_SUBMIT_INFO_KHR = 1000078002,
+    VK_STRUCTURE_TYPE_SEMAPHORE_GET_WIN32_HANDLE_INFO_KHR = 1000078003,
     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PUSH_DESCRIPTOR_PROPERTIES_KHR = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PUSH_DESCRIPTOR_PROPERTIES,
     VK_STRUCTURE_TYPE_PRESENT_REGIONS_KHR = 1000084000,
     VK_STRUCTURE_TYPE_DESCRIPTOR_UPDATE_TEMPLATE_CREATE_INFO_KHR = VK_STRUCTURE_TYPE_DESCRIPTOR_UPDATE_TEMPLATE_CREATE_INFO,
@@ -1667,6 +1741,9 @@ typedef enum VkStructureType {
     VK_STRUCTURE_TYPE_SEMAPHORE_SIGNAL_INFO_KHR = VK_STRUCTURE_TYPE_SEMAPHORE_SIGNAL_INFO,
     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TOOL_PROPERTIES_EXT = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TOOL_PROPERTIES,
     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR = 1000248000,
+    VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT = 1000255000,
+    VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_FULL_SCREEN_EXCLUSIVE_EXT = 1000255002,
+    VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_WIN32_INFO_EXT = 1000255001,
     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES_KHR = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES,
     VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO_KHR = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO,
     VK_STRUCTURE_TYPE_BUFFER_OPAQUE_CAPTURE_ADDRESS_CREATE_INFO_KHR = VK_STRUCTURE_TYPE_BUFFER_OPAQUE_CAPTURE_ADDRESS_CREATE_INFO,
@@ -2630,6 +2707,16 @@ typedef enum VkDebugUtilsMessageTypeFlagBitsEXT {
     VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT = 4,
     VK_DEBUG_UTILS_MESSAGE_TYPE_FLAG_BITS_MAX_ENUM_EXT = 0x7FFFFFFF
 } VkDebugUtilsMessageTypeFlagBitsEXT;
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef enum VkFullScreenExclusiveEXT {
+    VK_FULL_SCREEN_EXCLUSIVE_DEFAULT_EXT = 0,
+    VK_FULL_SCREEN_EXCLUSIVE_ALLOWED_EXT = 1,
+    VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT = 2,
+    VK_FULL_SCREEN_EXCLUSIVE_APPLICATION_CONTROLLED_EXT = 3,
+    VK_FULL_SCREEN_EXCLUSIVE_MAX_ENUM_EXT = 0x7FFFFFFF
+} VkFullScreenExclusiveEXT;
+#endif
+
 typedef enum VkShaderFloatControlsIndependence {
     VK_SHADER_FLOAT_CONTROLS_INDEPENDENCE_32_BIT_ONLY = 0,
     VK_SHADER_FLOAT_CONTROLS_INDEPENDENCE_ALL = 1,
@@ -3049,11 +3136,85 @@ typedef struct VkPhysicalDeviceExternalImageFormatInfo {
 
 typedef struct VkPhysicalDeviceExternalImageFormatInfo  VkPhysicalDeviceExternalImageFormatInfoKHR;
 
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkImportMemoryWin32HandleInfoKHR {
+    VkStructureType   sType;
+    const  void *                       pNext;
+    VkExternalMemoryHandleTypeFlagBits   handleType;
+    HANDLE             handle;
+    LPCWSTR            name;
+} VkImportMemoryWin32HandleInfoKHR;
+
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkExportMemoryWin32HandleInfoKHR {
+    VkStructureType   sType;
+    const  void *                       pNext;
+    const  SECURITY_ATTRIBUTES *  pAttributes;
+    DWORD                              dwAccess;
+    LPCWSTR                            name;
+} VkExportMemoryWin32HandleInfoKHR;
+
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkMemoryWin32HandlePropertiesKHR {
+    VkStructureType   sType;
+    void *                             pNext;
+    uint32_t                           memoryTypeBits;
+} VkMemoryWin32HandlePropertiesKHR;
+
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkMemoryGetWin32HandleInfoKHR {
+    VkStructureType   sType;
+    const  void *                       pNext;
+    VkDeviceMemory                     memory;
+    VkExternalMemoryHandleTypeFlagBits   handleType;
+} VkMemoryGetWin32HandleInfoKHR;
+
+#endif
+
 typedef struct VkPhysicalDeviceExternalSemaphoreInfo {
     VkStructureType   sType;
     const  void *                       pNext;
     VkExternalSemaphoreHandleTypeFlagBits   handleType;
 } VkPhysicalDeviceExternalSemaphoreInfo;
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkExportSemaphoreWin32HandleInfoKHR {
+    VkStructureType   sType;
+    const  void *                       pNext;
+    const  SECURITY_ATTRIBUTES *        pAttributes;
+    DWORD                              dwAccess;
+    LPCWSTR                            name;
+} VkExportSemaphoreWin32HandleInfoKHR;
+
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkD3D12FenceSubmitInfoKHR {
+    VkStructureType   sType;
+    const  void *                       pNext;
+    uint32_t           waitSemaphoreValuesCount;
+    const  uint64_t *  pWaitSemaphoreValues;
+    uint32_t           signalSemaphoreValuesCount;
+    const  uint64_t *  pSignalSemaphoreValues;
+} VkD3D12FenceSubmitInfoKHR;
+
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkSemaphoreGetWin32HandleInfoKHR {
+    VkStructureType   sType;
+    const  void *                       pNext;
+    VkSemaphore                        semaphore;
+    VkExternalSemaphoreHandleTypeFlagBits   handleType;
+} VkSemaphoreGetWin32HandleInfoKHR;
+
+#endif
 
 typedef struct VkPhysicalDeviceExternalFenceInfo {
     VkStructureType   sType;
@@ -3201,6 +3362,15 @@ typedef struct VkViewportSwizzleNV {
     VkViewportCoordinateSwizzleNV            z;
     VkViewportCoordinateSwizzleNV            w;
 } VkViewportSwizzleNV;
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkPhysicalDeviceSurfaceInfo2KHR {
+    VkStructureType   sType;
+    const  void *  pNext;
+    VkSurfaceKHR   surface;
+} VkPhysicalDeviceSurfaceInfo2KHR;
+
+#endif
 
 typedef struct VkBufferMemoryRequirementsInfo2 {
     VkStructureType   sType;
@@ -3524,6 +3694,24 @@ typedef struct VkRenderPassAttachmentBeginInfo {
     uint32_t                   attachmentCount;
     const  VkImageView *  pAttachments;
 } VkRenderPassAttachmentBeginInfo;
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkSurfaceFullScreenExclusiveInfoEXT {
+    VkStructureType   sType;
+    void *                             pNext;
+    VkFullScreenExclusiveEXT           fullScreenExclusive;
+} VkSurfaceFullScreenExclusiveInfoEXT;
+
+#endif
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkSurfaceFullScreenExclusiveWin32InfoEXT {
+    VkStructureType   sType;
+    const  void *       pNext;
+    HMONITOR           hmonitor;
+} VkSurfaceFullScreenExclusiveWin32InfoEXT;
+
+#endif
 
 typedef struct VkAttachmentReferenceStencilLayout {
     VkStructureType   sType;
@@ -3862,6 +4050,10 @@ typedef VkFlags64 VkBufferUsageFlags2;
 typedef VkFlags VkCompositeAlphaFlagsKHR;
 typedef VkFlags VkSurfaceTransformFlagsKHR;
 typedef VkFlags VkSwapchainCreateFlagsKHR;
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef VkFlags VkWin32SurfaceCreateFlagsKHR;
+#endif
+
 typedef VkFlags VkPeerMemoryFeatureFlags;
 #define VkPeerMemoryFeatureFlagsKHR VkPeerMemoryFeatureFlags
 typedef VkFlags VkMemoryAllocateFlags;
@@ -4781,6 +4973,17 @@ typedef struct VkSurfaceCapabilitiesKHR {
     VkImageUsageFlags   supportedUsageFlags;
 } VkSurfaceCapabilitiesKHR;
 
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkWin32SurfaceCreateInfoKHR {
+    VkStructureType   sType;
+    const  void *                       pNext;
+    VkWin32SurfaceCreateFlagsKHR     flags;
+    HINSTANCE                          hinstance;
+    HWND                               hwnd;
+} VkWin32SurfaceCreateInfoKHR;
+
+#endif
+
 typedef struct VkSwapchainCreateInfoKHR {
     VkStructureType   sType;
     const  void *                       pNext;
@@ -4973,6 +5176,19 @@ typedef struct VkExportSemaphoreCreateInfo {
     const  void *                       pNext;
     VkExternalSemaphoreHandleTypeFlags   handleTypes;
 } VkExportSemaphoreCreateInfo;
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkImportSemaphoreWin32HandleInfoKHR {
+    VkStructureType   sType;
+    const  void *                       pNext;
+    VkSemaphore      semaphore;
+    VkSemaphoreImportFlags   flags;
+    VkExternalSemaphoreHandleTypeFlagBits   handleType;
+    HANDLE             handle;
+    LPCWSTR            name;
+} VkImportSemaphoreWin32HandleInfoKHR;
+
+#endif
 
 typedef struct VkExternalFenceProperties {
     VkStructureType   sType;
@@ -5823,6 +6039,15 @@ typedef struct VkPipelineCreationFeedbackCreateInfo {
     uint32_t              pipelineStageCreationFeedbackCount;
     VkPipelineCreationFeedback *  pPipelineStageCreationFeedbacks;
 } VkPipelineCreationFeedbackCreateInfo;
+
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef struct VkSurfaceCapabilitiesFullScreenExclusiveEXT {
+    VkStructureType   sType;
+    void *             pNext;
+    VkBool32           fullScreenExclusiveSupported;
+} VkSurfaceCapabilitiesFullScreenExclusiveEXT;
+
+#endif
 
 typedef struct VkPhysicalDeviceIndexTypeUint8Features {
     VkStructureType   sType;
@@ -7037,6 +7262,10 @@ typedef struct VkFramebufferAttachmentsCreateInfo {
 #define VK_EXT_extended_dynamic_state 1
 #define VK_EXT_extended_dynamic_state2 1
 #define VK_EXT_extended_dynamic_state3 1
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+#define VK_EXT_full_screen_exclusive 1
+
+#endif
 #define VK_EXT_graphics_pipeline_library 1
 #define VK_EXT_host_query_reset 1
 #define VK_EXT_index_type_uint8 1
@@ -7061,6 +7290,14 @@ typedef struct VkFramebufferAttachmentsCreateInfo {
 #define VK_KHR_draw_indirect_count 1
 #define VK_KHR_dynamic_rendering 1
 #define VK_KHR_external_memory_capabilities 1
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+#define VK_KHR_external_memory_win32 1
+
+#endif
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+#define VK_KHR_external_semaphore_win32 1
+
+#endif
 #define VK_KHR_format_feature_flags2 1
 #define VK_KHR_get_memory_requirements2 1
 #define VK_KHR_get_physical_device_properties2 1
@@ -7083,9 +7320,17 @@ typedef struct VkFramebufferAttachmentsCreateInfo {
 #define VK_KHR_swapchain_mutable_format 1
 #define VK_KHR_synchronization2 1
 #define VK_KHR_timeline_semaphore 1
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+#define VK_KHR_win32_surface 1
+
+#endif
 #define VK_NV_present_metering 1
 
 
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef VkResult (GLAD_API_PTR *PFN_vkAcquireFullScreenExclusiveModeEXT)(VkDevice device, VkSwapchainKHR swapchain);
+
+#endif
 typedef VkResult (GLAD_API_PTR *PFN_vkAcquireNextImage2KHR)(VkDevice device, const VkAcquireNextImageInfoKHR * pAcquireInfo, uint32_t * pImageIndex);
 typedef VkResult (GLAD_API_PTR *PFN_vkAcquireNextImageKHR)(VkDevice device, VkSwapchainKHR swapchain, uint64_t timeout, VkSemaphore semaphore, VkFence fence, uint32_t * pImageIndex);
 typedef VkResult (GLAD_API_PTR *PFN_vkAllocateCommandBuffers)(VkDevice device, const VkCommandBufferAllocateInfo * pAllocateInfo, VkCommandBuffer * pCommandBuffers);
@@ -7324,6 +7569,10 @@ typedef VkResult (GLAD_API_PTR *PFN_vkCreateSemaphore)(VkDevice device, const Vk
 typedef VkResult (GLAD_API_PTR *PFN_vkCreateShaderModule)(VkDevice device, const VkShaderModuleCreateInfo * pCreateInfo, const VkAllocationCallbacks * pAllocator, VkShaderModule * pShaderModule);
 typedef VkResult (GLAD_API_PTR *PFN_vkCreateSharedSwapchainsKHR)(VkDevice device, uint32_t swapchainCount, const VkSwapchainCreateInfoKHR * pCreateInfos, const VkAllocationCallbacks * pAllocator, VkSwapchainKHR * pSwapchains);
 typedef VkResult (GLAD_API_PTR *PFN_vkCreateSwapchainKHR)(VkDevice device, const VkSwapchainCreateInfoKHR * pCreateInfo, const VkAllocationCallbacks * pAllocator, VkSwapchainKHR * pSwapchain);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef VkResult (GLAD_API_PTR *PFN_vkCreateWin32SurfaceKHR)(VkInstance instance, const VkWin32SurfaceCreateInfoKHR * pCreateInfo, const VkAllocationCallbacks * pAllocator, VkSurfaceKHR * pSurface);
+
+#endif
 typedef VkResult (GLAD_API_PTR *PFN_vkDeferredOperationJoinKHR)(VkDevice device, VkDeferredOperationKHR operation);
 typedef void (GLAD_API_PTR *PFN_vkDestroyAccelerationStructureKHR)(VkDevice device, VkAccelerationStructureKHR accelerationStructure, const VkAllocationCallbacks * pAllocator);
 typedef void (GLAD_API_PTR *PFN_vkDestroyBuffer)(VkDevice device, VkBuffer buffer, const VkAllocationCallbacks * pAllocator);
@@ -7386,6 +7635,10 @@ typedef void (GLAD_API_PTR *PFN_vkGetDeviceBufferMemoryRequirementsKHR)(VkDevice
 typedef void (GLAD_API_PTR *PFN_vkGetDeviceGroupPeerMemoryFeatures)(VkDevice device, uint32_t heapIndex, uint32_t localDeviceIndex, uint32_t remoteDeviceIndex, VkPeerMemoryFeatureFlags * pPeerMemoryFeatures);
 typedef void (GLAD_API_PTR *PFN_vkGetDeviceGroupPeerMemoryFeaturesKHR)(VkDevice device, uint32_t heapIndex, uint32_t localDeviceIndex, uint32_t remoteDeviceIndex, VkPeerMemoryFeatureFlags * pPeerMemoryFeatures);
 typedef VkResult (GLAD_API_PTR *PFN_vkGetDeviceGroupPresentCapabilitiesKHR)(VkDevice device, VkDeviceGroupPresentCapabilitiesKHR * pDeviceGroupPresentCapabilities);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef VkResult (GLAD_API_PTR *PFN_vkGetDeviceGroupSurfacePresentModes2EXT)(VkDevice device, const VkPhysicalDeviceSurfaceInfo2KHR * pSurfaceInfo, VkDeviceGroupPresentModeFlagsKHR * pModes);
+
+#endif
 typedef VkResult (GLAD_API_PTR *PFN_vkGetDeviceGroupSurfacePresentModesKHR)(VkDevice device, VkSurfaceKHR surface, VkDeviceGroupPresentModeFlagsKHR * pModes);
 typedef void (GLAD_API_PTR *PFN_vkGetDeviceImageMemoryRequirements)(VkDevice device, const VkDeviceImageMemoryRequirements * pInfo, VkMemoryRequirements2 * pMemoryRequirements);
 typedef void (GLAD_API_PTR *PFN_vkGetDeviceImageMemoryRequirementsKHR)(VkDevice device, const VkDeviceImageMemoryRequirements * pInfo, VkMemoryRequirements2 * pMemoryRequirements);
@@ -7411,6 +7664,14 @@ typedef void (GLAD_API_PTR *PFN_vkGetImageSubresourceLayout)(VkDevice device, Vk
 typedef void (GLAD_API_PTR *PFN_vkGetImageSubresourceLayout2)(VkDevice device, VkImage image, const VkImageSubresource2 * pSubresource, VkSubresourceLayout2 * pLayout);
 typedef void (GLAD_API_PTR *PFN_vkGetImageSubresourceLayout2KHR)(VkDevice device, VkImage image, const VkImageSubresource2 * pSubresource, VkSubresourceLayout2 * pLayout);
 typedef PFN_vkVoidFunction (GLAD_API_PTR *PFN_vkGetInstanceProcAddr)(VkInstance instance, const char * pName);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef VkResult (GLAD_API_PTR *PFN_vkGetMemoryWin32HandleKHR)(VkDevice device, const VkMemoryGetWin32HandleInfoKHR * pGetWin32HandleInfo, HANDLE * pHandle);
+
+#endif
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef VkResult (GLAD_API_PTR *PFN_vkGetMemoryWin32HandlePropertiesKHR)(VkDevice device, VkExternalMemoryHandleTypeFlagBits handleType, HANDLE handle, VkMemoryWin32HandlePropertiesKHR * pMemoryWin32HandleProperties);
+
+#endif
 typedef void (GLAD_API_PTR *PFN_vkGetPhysicalDeviceExternalBufferProperties)(VkPhysicalDevice physicalDevice, const VkPhysicalDeviceExternalBufferInfo * pExternalBufferInfo, VkExternalBufferProperties * pExternalBufferProperties);
 typedef void (GLAD_API_PTR *PFN_vkGetPhysicalDeviceExternalBufferPropertiesKHR)(VkPhysicalDevice physicalDevice, const VkPhysicalDeviceExternalBufferInfo * pExternalBufferInfo, VkExternalBufferProperties * pExternalBufferProperties);
 typedef void (GLAD_API_PTR *PFN_vkGetPhysicalDeviceExternalFenceProperties)(VkPhysicalDevice physicalDevice, const VkPhysicalDeviceExternalFenceInfo * pExternalFenceInfo, VkExternalFenceProperties * pExternalFenceProperties);
@@ -7439,10 +7700,18 @@ typedef void (GLAD_API_PTR *PFN_vkGetPhysicalDeviceSparseImageFormatProperties2)
 typedef void (GLAD_API_PTR *PFN_vkGetPhysicalDeviceSparseImageFormatProperties2KHR)(VkPhysicalDevice physicalDevice, const VkPhysicalDeviceSparseImageFormatInfo2 * pFormatInfo, uint32_t * pPropertyCount, VkSparseImageFormatProperties2 * pProperties);
 typedef VkResult (GLAD_API_PTR *PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR)(VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, VkSurfaceCapabilitiesKHR * pSurfaceCapabilities);
 typedef VkResult (GLAD_API_PTR *PFN_vkGetPhysicalDeviceSurfaceFormatsKHR)(VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, uint32_t * pSurfaceFormatCount, VkSurfaceFormatKHR * pSurfaceFormats);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef VkResult (GLAD_API_PTR *PFN_vkGetPhysicalDeviceSurfacePresentModes2EXT)(VkPhysicalDevice physicalDevice, const VkPhysicalDeviceSurfaceInfo2KHR * pSurfaceInfo, uint32_t * pPresentModeCount, VkPresentModeKHR * pPresentModes);
+
+#endif
 typedef VkResult (GLAD_API_PTR *PFN_vkGetPhysicalDeviceSurfacePresentModesKHR)(VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, uint32_t * pPresentModeCount, VkPresentModeKHR * pPresentModes);
 typedef VkResult (GLAD_API_PTR *PFN_vkGetPhysicalDeviceSurfaceSupportKHR)(VkPhysicalDevice physicalDevice, uint32_t queueFamilyIndex, VkSurfaceKHR surface, VkBool32 * pSupported);
 typedef VkResult (GLAD_API_PTR *PFN_vkGetPhysicalDeviceToolProperties)(VkPhysicalDevice physicalDevice, uint32_t * pToolCount, VkPhysicalDeviceToolProperties * pToolProperties);
 typedef VkResult (GLAD_API_PTR *PFN_vkGetPhysicalDeviceToolPropertiesEXT)(VkPhysicalDevice physicalDevice, uint32_t * pToolCount, VkPhysicalDeviceToolProperties * pToolProperties);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef VkBool32 (GLAD_API_PTR *PFN_vkGetPhysicalDeviceWin32PresentationSupportKHR)(VkPhysicalDevice physicalDevice, uint32_t queueFamilyIndex);
+
+#endif
 typedef VkResult (GLAD_API_PTR *PFN_vkGetPipelineCacheData)(VkDevice device, VkPipelineCache pipelineCache, size_t * pDataSize, void * pData);
 typedef void (GLAD_API_PTR *PFN_vkGetPrivateData)(VkDevice device, VkObjectType objectType, uint64_t objectHandle, VkPrivateDataSlot privateDataSlot, uint64_t * pData);
 typedef void (GLAD_API_PTR *PFN_vkGetPrivateDataEXT)(VkDevice device, VkObjectType objectType, uint64_t objectHandle, VkPrivateDataSlot privateDataSlot, uint64_t * pData);
@@ -7455,7 +7724,15 @@ typedef void (GLAD_API_PTR *PFN_vkGetRenderingAreaGranularity)(VkDevice device, 
 typedef void (GLAD_API_PTR *PFN_vkGetRenderingAreaGranularityKHR)(VkDevice device, const VkRenderingAreaInfo * pRenderingAreaInfo, VkExtent2D * pGranularity);
 typedef VkResult (GLAD_API_PTR *PFN_vkGetSemaphoreCounterValue)(VkDevice device, VkSemaphore semaphore, uint64_t * pValue);
 typedef VkResult (GLAD_API_PTR *PFN_vkGetSemaphoreCounterValueKHR)(VkDevice device, VkSemaphore semaphore, uint64_t * pValue);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef VkResult (GLAD_API_PTR *PFN_vkGetSemaphoreWin32HandleKHR)(VkDevice device, const VkSemaphoreGetWin32HandleInfoKHR * pGetWin32HandleInfo, HANDLE * pHandle);
+
+#endif
 typedef VkResult (GLAD_API_PTR *PFN_vkGetSwapchainImagesKHR)(VkDevice device, VkSwapchainKHR swapchain, uint32_t * pSwapchainImageCount, VkImage * pSwapchainImages);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef VkResult (GLAD_API_PTR *PFN_vkImportSemaphoreWin32HandleKHR)(VkDevice device, const VkImportSemaphoreWin32HandleInfoKHR * pImportSemaphoreWin32HandleInfo);
+
+#endif
 typedef VkResult (GLAD_API_PTR *PFN_vkInvalidateMappedMemoryRanges)(VkDevice device, uint32_t memoryRangeCount, const VkMappedMemoryRange * pMemoryRanges);
 typedef VkResult (GLAD_API_PTR *PFN_vkMapMemory)(VkDevice device, VkDeviceMemory memory, VkDeviceSize offset, VkDeviceSize size, VkMemoryMapFlags flags, void ** ppData);
 typedef VkResult (GLAD_API_PTR *PFN_vkMapMemory2)(VkDevice device, const VkMemoryMapInfo * pMemoryMapInfo, void ** ppData);
@@ -7469,6 +7746,10 @@ typedef VkResult (GLAD_API_PTR *PFN_vkQueueSubmit)(VkQueue queue, uint32_t submi
 typedef VkResult (GLAD_API_PTR *PFN_vkQueueSubmit2)(VkQueue queue, uint32_t submitCount, const VkSubmitInfo2 * pSubmits, VkFence fence);
 typedef VkResult (GLAD_API_PTR *PFN_vkQueueSubmit2KHR)(VkQueue queue, uint32_t submitCount, const VkSubmitInfo2 * pSubmits, VkFence fence);
 typedef VkResult (GLAD_API_PTR *PFN_vkQueueWaitIdle)(VkQueue queue);
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+typedef VkResult (GLAD_API_PTR *PFN_vkReleaseFullScreenExclusiveModeEXT)(VkDevice device, VkSwapchainKHR swapchain);
+
+#endif
 typedef VkResult (GLAD_API_PTR *PFN_vkReleaseSwapchainImagesKHR)(VkDevice device, const VkReleaseSwapchainImagesInfoKHR * pReleaseInfo);
 typedef VkResult (GLAD_API_PTR *PFN_vkResetCommandBuffer)(VkCommandBuffer commandBuffer, VkCommandBufferResetFlags flags);
 typedef VkResult (GLAD_API_PTR *PFN_vkResetCommandPool)(VkDevice device, VkCommandPool commandPool, VkCommandPoolResetFlags flags);
@@ -7513,6 +7794,7 @@ typedef struct GladVulkanContext {
     int EXT_extended_dynamic_state;
     int EXT_extended_dynamic_state2;
     int EXT_extended_dynamic_state3;
+    int EXT_full_screen_exclusive;
     int EXT_graphics_pipeline_library;
     int EXT_host_query_reset;
     int EXT_index_type_uint8;
@@ -7537,6 +7819,8 @@ typedef struct GladVulkanContext {
     int KHR_draw_indirect_count;
     int KHR_dynamic_rendering;
     int KHR_external_memory_capabilities;
+    int KHR_external_memory_win32;
+    int KHR_external_semaphore_win32;
     int KHR_format_feature_flags2;
     int KHR_get_memory_requirements2;
     int KHR_get_physical_device_properties2;
@@ -7559,8 +7843,13 @@ typedef struct GladVulkanContext {
     int KHR_swapchain_mutable_format;
     int KHR_synchronization2;
     int KHR_timeline_semaphore;
+    int KHR_win32_surface;
     int NV_present_metering;
 
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    PFN_vkAcquireFullScreenExclusiveModeEXT AcquireFullScreenExclusiveModeEXT;
+
+#endif
     PFN_vkAcquireNextImage2KHR AcquireNextImage2KHR;
     PFN_vkAcquireNextImageKHR AcquireNextImageKHR;
     PFN_vkAllocateCommandBuffers AllocateCommandBuffers;
@@ -7799,6 +8088,10 @@ typedef struct GladVulkanContext {
     PFN_vkCreateShaderModule CreateShaderModule;
     PFN_vkCreateSharedSwapchainsKHR CreateSharedSwapchainsKHR;
     PFN_vkCreateSwapchainKHR CreateSwapchainKHR;
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    PFN_vkCreateWin32SurfaceKHR CreateWin32SurfaceKHR;
+
+#endif
     PFN_vkDeferredOperationJoinKHR DeferredOperationJoinKHR;
     PFN_vkDestroyAccelerationStructureKHR DestroyAccelerationStructureKHR;
     PFN_vkDestroyBuffer DestroyBuffer;
@@ -7861,6 +8154,10 @@ typedef struct GladVulkanContext {
     PFN_vkGetDeviceGroupPeerMemoryFeatures GetDeviceGroupPeerMemoryFeatures;
     PFN_vkGetDeviceGroupPeerMemoryFeaturesKHR GetDeviceGroupPeerMemoryFeaturesKHR;
     PFN_vkGetDeviceGroupPresentCapabilitiesKHR GetDeviceGroupPresentCapabilitiesKHR;
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    PFN_vkGetDeviceGroupSurfacePresentModes2EXT GetDeviceGroupSurfacePresentModes2EXT;
+
+#endif
     PFN_vkGetDeviceGroupSurfacePresentModesKHR GetDeviceGroupSurfacePresentModesKHR;
     PFN_vkGetDeviceImageMemoryRequirements GetDeviceImageMemoryRequirements;
     PFN_vkGetDeviceImageMemoryRequirementsKHR GetDeviceImageMemoryRequirementsKHR;
@@ -7886,6 +8183,14 @@ typedef struct GladVulkanContext {
     PFN_vkGetImageSubresourceLayout2 GetImageSubresourceLayout2;
     PFN_vkGetImageSubresourceLayout2KHR GetImageSubresourceLayout2KHR;
     PFN_vkGetInstanceProcAddr GetInstanceProcAddr;
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    PFN_vkGetMemoryWin32HandleKHR GetMemoryWin32HandleKHR;
+
+#endif
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    PFN_vkGetMemoryWin32HandlePropertiesKHR GetMemoryWin32HandlePropertiesKHR;
+
+#endif
     PFN_vkGetPhysicalDeviceExternalBufferProperties GetPhysicalDeviceExternalBufferProperties;
     PFN_vkGetPhysicalDeviceExternalBufferPropertiesKHR GetPhysicalDeviceExternalBufferPropertiesKHR;
     PFN_vkGetPhysicalDeviceExternalFenceProperties GetPhysicalDeviceExternalFenceProperties;
@@ -7914,10 +8219,18 @@ typedef struct GladVulkanContext {
     PFN_vkGetPhysicalDeviceSparseImageFormatProperties2KHR GetPhysicalDeviceSparseImageFormatProperties2KHR;
     PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR GetPhysicalDeviceSurfaceCapabilitiesKHR;
     PFN_vkGetPhysicalDeviceSurfaceFormatsKHR GetPhysicalDeviceSurfaceFormatsKHR;
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    PFN_vkGetPhysicalDeviceSurfacePresentModes2EXT GetPhysicalDeviceSurfacePresentModes2EXT;
+
+#endif
     PFN_vkGetPhysicalDeviceSurfacePresentModesKHR GetPhysicalDeviceSurfacePresentModesKHR;
     PFN_vkGetPhysicalDeviceSurfaceSupportKHR GetPhysicalDeviceSurfaceSupportKHR;
     PFN_vkGetPhysicalDeviceToolProperties GetPhysicalDeviceToolProperties;
     PFN_vkGetPhysicalDeviceToolPropertiesEXT GetPhysicalDeviceToolPropertiesEXT;
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    PFN_vkGetPhysicalDeviceWin32PresentationSupportKHR GetPhysicalDeviceWin32PresentationSupportKHR;
+
+#endif
     PFN_vkGetPipelineCacheData GetPipelineCacheData;
     PFN_vkGetPrivateData GetPrivateData;
     PFN_vkGetPrivateDataEXT GetPrivateDataEXT;
@@ -7930,7 +8243,15 @@ typedef struct GladVulkanContext {
     PFN_vkGetRenderingAreaGranularityKHR GetRenderingAreaGranularityKHR;
     PFN_vkGetSemaphoreCounterValue GetSemaphoreCounterValue;
     PFN_vkGetSemaphoreCounterValueKHR GetSemaphoreCounterValueKHR;
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    PFN_vkGetSemaphoreWin32HandleKHR GetSemaphoreWin32HandleKHR;
+
+#endif
     PFN_vkGetSwapchainImagesKHR GetSwapchainImagesKHR;
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    PFN_vkImportSemaphoreWin32HandleKHR ImportSemaphoreWin32HandleKHR;
+
+#endif
     PFN_vkInvalidateMappedMemoryRanges InvalidateMappedMemoryRanges;
     PFN_vkMapMemory MapMemory;
     PFN_vkMapMemory2 MapMemory2;
@@ -7944,6 +8265,10 @@ typedef struct GladVulkanContext {
     PFN_vkQueueSubmit2 QueueSubmit2;
     PFN_vkQueueSubmit2KHR QueueSubmit2KHR;
     PFN_vkQueueWaitIdle QueueWaitIdle;
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    PFN_vkReleaseFullScreenExclusiveModeEXT ReleaseFullScreenExclusiveModeEXT;
+
+#endif
     PFN_vkReleaseSwapchainImagesKHR ReleaseSwapchainImagesKHR;
     PFN_vkResetCommandBuffer ResetCommandBuffer;
     PFN_vkResetCommandPool ResetCommandPool;
