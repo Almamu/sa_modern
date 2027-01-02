@@ -291,9 +291,8 @@ one pack has, whole; one that several packs (or a player's mods) change, merged 
 packs sit at the bottom of gtasamf's list, so the player's own packs win where they change the same file, and the
 Mods window turns each off; without them the game reads its own 1.0 files. The map fixes pack's `pack.ini` says
 `requires = pc-map` (in an `[sa_modern]` section gtasamf leaves alone), and the game refuses it while the PS2 disc's
-map is in use (`CPS2Assets::CheckEntry`, [docs/ps2-files.md](docs/ps2-files.md)). sa_modern's own new data files
-(`data/prelit_buildings.dat`) and the texts aren't in the packs: the game needs them whatever packs are on, and
-gtasamf doesn't serve `.gxt` files.
+map is in use (`CPS2Assets::CheckEntry`, [docs/ps2-files.md](docs/ps2-files.md)). The texts aren't in the packs:
+the game needs them whatever packs are on, and gtasamf doesn't serve `.gxt` files.
 
 **Archive entries** are kept as the archive has them, binary. Their base is the player's own archive, so
 sa_data_files' `archives.sha256` lists the sha256 of every entry of PC 1.0's three archives, and such a fix is "base,

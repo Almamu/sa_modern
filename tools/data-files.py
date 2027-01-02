@@ -24,8 +24,8 @@ pack.ini and each file at its path in the game's folder (resourcepacks/sa_modern
 entry under a folder named like its archive (resourcepacks/sa_modern map fixes/models/gta3.img/countn2_stream1.ipl).
 A pack's file's base is the base's file at its game path. An archive's entry's base is the player's own archive: its
 "base: " commit adds PC 1.0's entry, whose sha256 has to be archives.sha256's (every entry of gta3.img, gta_int.img
-and cutscene.img), and the next commit changes it. sa_modern's own new files (data/prelit_buildings.dat) stay outside
-the packs, at their game paths.
+and cutscene.img), and the next commit changes it. A file of sa_modern's own that no pack takes would stay
+outside the packs, at its game path (there's none now).
 
 A fix to a file (or a table) that isn't in the tree is "base, then fix": a commit whose subject starts with "base: "
 adds the base's file as it is, and the next commit makes the fix (sa_data_files rebase-merges those pull requests).
@@ -52,7 +52,7 @@ file, whose sha256 has to be the listed one.
   Cheap: git's objects only, no game file, no checkout of the base.
 - --stage DIR: copies the checked-out commit's files (the fixed ones, the only ones in its tree), each at its own path
   under DIR: the packs as they are (DIR/resourcepacks/<pack>/..., with their pack.ini: unpacked into the game's folder,
-  that's gtasamf's resourcepacks folder), the others as they are in the game's folder (DIR/data/prelit_buildings.dat). It also copies the release's readme,
+  that's gtasamf's resourcepacks folder), the others as they are in the game's folder (DIR/ps2/...). It also copies the release's readme,
   .github/release/data-files.txt, as DIR/data/README-data-files.txt. The texts' sources aren't copied: each language
   with a base is compiled whole into DIR/text/<language>.gxt. Prints what it copied and the commit.
 - --diff [PATH ...]: each of the checked-out commit's files (or the PATHs given) against the base's (git diff), a text
