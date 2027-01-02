@@ -309,13 +309,30 @@ class ParserTests(unittest.TestCase):
         struct.pack_into("<H", data, pe + 24 + 70, 0x40)
         with tempfile.NamedTemporaryFile("w", delete=False) as stream:
             stream.write(" 0001:00000000 _fltused 140001000 f object" + chr(10))
+            stream.write(" 0001:00001000 " + chr(0x7f) + "ADVAPI32_NULL_THUNK_DATA 140002000 f object" + chr(10))
             map_path = stream.name
         try:
-            _, table = gi._pe(bytes(data), map_path)
+            img, table = gi._pe(bytes(data), map_path)
         finally:
             os.unlink(map_path)
-        self.assertEqual(table.records[0]["name"], "_fltused")
+        self.assertEqual([record["name"] for record in table.records], ["_fltused"])
         self.assertEqual(table.records[0]["rva"], 0x1000)
+        self.assertFalse(table.complete)
+        self.assertTrue(any("control character" in warning for warning in table.warnings))
+        text, _ = gm.render_manifest(img, table, gd.DebugModel("none"))
+        self.assertIn("symbols_complete=false", text)
+        self.assertNotIn("ADVAPI32_NULL_THUNK_DATA", text)
+
+    def test_elf32_program_headers_use_their_three_fields(self):
+        data = bytearray(84)
+        data[:16] = b"\x7fELF" + bytes((1, 1, 1)) + bytes(9)
+        struct.pack_into("<HHIIIIIHHHHHH", data, 16,
+                         2, 3, 1, 0, 52, 0, 0, 52, 32, 1, 40, 0, 0)
+        struct.pack_into("<IIIIIIII", data, 52,
+                         1, 0, 0x400000, 0, 84, 84, 5, 0x1000)
+        img, _ = gi._elf(bytes(data))
+        self.assertEqual(img.arch, "i386")
+        self.assertEqual(img.base, 0x400000)
 
     @staticmethod
     def function_die(linkage_attribute="DW_AT_linkage_name", low_pc=0x1000, return_attr=None):

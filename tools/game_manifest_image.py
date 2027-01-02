@@ -97,6 +97,13 @@ class SymbolTable:
         if not name or rva < 0:
             self.warn(f"skipped an invalid symbol {name!r} at {rva:#x}")
             return None
+        # The v1 string syntax has no escape for the remaining control
+        # characters.  LINK can emit pseudo-symbols with control bytes; keep
+        # the manifest buildable and mark the symbol set incomplete rather than
+        # changing the exact name.
+        if any((ord(char) < 0x20 and char not in "\n\t") or ord(char) == 0x7f for char in name):
+            self.warn(f"skipped a symbol with a control character {name!r}")
+            return None
         key = (name, rva)
         record = self._by_key.get(key)
         if record is None:
@@ -256,7 +263,7 @@ def _elf(data):
         if wide:
             p_type, _, _, vaddr = struct.unpack_from("<IIQQ", data, at)
         else:
-            p_type, _, _, vaddr = struct.unpack_from("<III", data, at)
+            p_type, _, vaddr = struct.unpack_from("<III", data, at)
         if p_type == 1:
             loads.append(vaddr)
     base = min(loads) if loads else 0
