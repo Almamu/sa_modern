@@ -112,6 +112,14 @@ enum RQCommand {
   // queued only while it's shown; the backends that time the shadow map's
   // passes (GL ES 2, Vulkan) write it, the others skip it
   rqGpuMark,
+  // #6241: ReShade (embedded)'s points in the frame (docs/reshade.md), queued
+  // only while it's on (bawines2.cpp's PortRenderEffects): rqEffectsDepth where
+  // the scene's depth is whole (before the post effects, whose heat haze clears
+  // it), rqEffects where the scene ends (after the post effects and the motion
+  // blur, before the HUD). Vulkan's backend copies the depth and runs the
+  // effects there; the others skip them for now
+  rqEffectsDepth,
+  rqEffects,
   RQC_MAX,
 };
 

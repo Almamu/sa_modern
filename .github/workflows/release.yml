@@ -293,6 +293,21 @@ jobs:
           cp "$GITHUB_WORKSPACE/.github/release/linux.txt" README.txt
           cp -r "$GITHUB_WORKSPACE/scm-artifact/." .  # data/ (the scripts, the data files with fixes), text/, models/, fonts/, licences/
           cp "$GITHUB_WORKSPACE/LICENSE" LICENSE.txt
+          # ReShade (embedded, #6241, docs/reshade.md): built into the x86-64 binary, with its libraries' licences
+          if [ "${{ matrix.arch }}" = x86-64 ]; then
+            r="$GITHUB_WORKSPACE/thirdparty/reshade-6.9.1"; mkdir -p licences
+            cp "$r/LICENSE.md" licences/ReShade-LICENSE.txt
+            cp "$r/deps/imgui/LICENSE.txt" licences/ReShade-imgui-LICENSE.txt
+            cp "$r/deps/stb/LICENSE" licences/ReShade-stb-LICENSE.txt
+            cp "$r/deps/stb_image_resize/LICENSE" licences/ReShade-stb_image_resize-LICENSE.txt
+            cp "$r/deps/utfcpp/LICENSE" licences/ReShade-utfcpp-LICENSE.txt
+            cp "$r/deps/spirv/LICENSE" licences/ReShade-SPIRV-Headers-LICENSE.txt
+            cp "$r/deps/vma/LICENSE.txt" licences/ReShade-VulkanMemoryAllocator-LICENSE.txt
+            cp "$r/deps/fpng/README.md" licences/ReShade-fpng-README.txt
+            cp "$r/deps/jxl_simple_lossless/LICENSE" licences/ReShade-jxl-LICENSE.txt
+            cp "$r/deps/jxl_simple_lossless/PATENTS" licences/ReShade-jxl-PATENTS.txt
+            cp "$r/deps/glad/LICENSE" licences/ReShade-glad-LICENSE.txt
+          fi
           file gta_sa; ls -l . "$RUNNER_TEMP/debug/$NAME"
           readelf --string-dump=.gnu_debuglink gta_sa
           echo "the libraries it needs:"; readelf -d gta_sa | grep NEEDED | tee "$RUNNER_TEMP/needed.txt"

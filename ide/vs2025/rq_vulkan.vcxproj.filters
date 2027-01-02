@@ -39,6 +39,9 @@
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKDevice.cpp">
       <Filter>port\linux\renderer\RWMBR\SDK\rq\vulkan</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKEffects.cpp">
+      <Filter>port\linux\renderer\RWMBR\SDK\rq\vulkan</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKMemory.cpp">
       <Filter>port\linux\renderer\RWMBR\SDK\rq\vulkan</Filter>
     </ClCompile>

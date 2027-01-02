@@ -254,6 +254,15 @@ void PortWindowSetRelativeMouse(bool relative);
 // (#5357)
 void PortWindowHoldMouse(bool hold);
 bool PortWindowIsShiftDown(bool right);
+// the window system's clipboard, as UTF-8 text (#6241: ReShade's overlay)
+std::string PortWindowGetClipboardText();
+void PortWindowSetClipboardText(const char *text);
+// #6241: a key as the game names it (an RsKeyCodes: window_sdl2.cpp's), and an
+// SDL event given to ReShade's overlay first (reshade_input.cpp): true if the
+// overlay takes it and the game isn't to see it
+struct SDL_Keysym;
+int PortWindowTranslateKey(const SDL_Keysym *key);
+bool PortReShadeInputEvent(const void *event);
 // The keyboard layout's language, as far as its keys tell it (SDL has no layout
 // name): what PC's psInitialize takes from the layout's language
 // (GetKeyboardLayout) for the default bindings and the key names. UNKNOWN

@@ -18,6 +18,9 @@
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../glue/renderer_glue.h"
 #include "../RQVector.h"
+#if defined(GTASA_PORT_RESHADE)
+#include "../../../../../reshade/reshade_host.h" // #6241: ReShade (embedded)
+#endif
 #include "RQVK.h"
 
 // defined in DXTTextureSwizzler.cpp
@@ -992,5 +995,29 @@ void RQ_Command_rqTargetClear(char *&qData) {
   VkClearRect rect = {
       {{x0, y0}, {(uint32_t)(x1 - x0), (uint32_t)(y1 - y0)}}, 0, 1};
   vk::BeginRendering();
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the add-ons' clear_render_target_view and clear_depth_stencil_view,
+  // of the rendering's views (BeginRendering's)
+  if (vk::reshadeActive) {
+    for (uint32_t i = 0; i < count; i++) {
+      if (attachments[i].aspectMask & VK_IMAGE_ASPECT_COLOR_BIT)
+        PortReShadeVulkanClearColour(vk::Cmd(), vk::reshadeColourView,
+                                     attachments[i].clearValue.color.float32);
+      else if (vk::reshadeDepthView) {
+        const float depthValue = attachments[i].clearValue.depthStencil.depth;
+        const uint8_t stencilValue =
+            (uint8_t)attachments[i].clearValue.depthStencil.stencil;
+        PortReShadeVulkanClearDepth(
+            vk::Cmd(), vk::reshadeDepthView,
+            (attachments[i].aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT)
+                ? &depthValue
+                : nullptr,
+            (attachments[i].aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT)
+                ? &stencilValue
+                : nullptr);
+      }
+    }
+  }
+#endif
   vkCmdClearAttachments(vk::Cmd(), count, attachments, 1, &rect);
 }

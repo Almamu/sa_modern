@@ -120,6 +120,12 @@ unsigned PortRendererSamples();
 void PortRendererSetFxaa(bool on);
 bool PortRendererFxaa();
 
+// ReShade (embedded, #6241, docs/reshade.md): the backend's runtime is up, set
+// by it as its device opens; while it is, the frame's effects points are
+// queued (rqEffectsDepth, rqEffects: bawines2.cpp's PortRenderEffects)
+void PortRendererSetEffects(bool on);
+bool PortRendererEffectsWanted();
+
 // Smooth Gradients (#5614, smooth_glsl.h): Display Setup > Advanced's row, set
 // on the main thread at each flip and taken by the backend at its next swap
 // (16-bit targets where the device has them, and the swap's dither); and the

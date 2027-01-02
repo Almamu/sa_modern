@@ -1123,3 +1123,7 @@ void PortRendererVideoMemory(unsigned long long *used,
 void RQ_Command_rqGpuMark(char *&qData) {
   RQStageOfMark(RQ_PopFromQueue<unsigned int>(qData));
 }
+
+// #6241: ReShade (embedded)'s points (RenderQueue.h): Vulkan's only, so far
+void RQ_Command_rqEffectsDepth(char *&qData) {}
+void RQ_Command_rqEffects(char *&qData) {}

@@ -25,6 +25,9 @@
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../OSWrapper/OS_BASE/OS/OSThread.h"
 #include "../../../../glue/renderer_glue.h"
+#if defined(GTASA_PORT_RESHADE)
+#include "../../../../../reshade/reshade_host.h" // #6241: ReShade (embedded)
+#endif
 #include "RQVK.h"
 
 unsigned vkFrameSerial = 1;
@@ -49,6 +52,8 @@ PFN_vkCmdPushDescriptorSetKHR cmdPushDescriptorSet;
 VKRenderTarget *currentTarget;
 Stats stats;
 bool statsEnabled;
+bool reshadeActive;
+uint64_t reshadeColourView, reshadeDepthView;
 
 namespace {
 
@@ -793,6 +798,29 @@ bool MakeSwapchain() {
 #endif
   if (windowExtension)
     info.pNext = PortWindowVulkanSwapchainNext();
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: ReShade's overlay draws on the swapchain's images, through a linear
+  // and an sRGB view of them (its layer's vkCreateSwapchainKHR asks for the
+  // same), and its screenshots copy them
+  VkFormat viewFormats[2] = {swapFormat, swapFormat};
+  VkImageFormatListCreateInfo formatList = {
+      VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO};
+  if (reshadeActive) {
+    viewFormats[1] =
+        swapFormat == VK_FORMAT_B8G8R8A8_UNORM   ? VK_FORMAT_B8G8R8A8_SRGB
+        : swapFormat == VK_FORMAT_R8G8B8A8_UNORM ? VK_FORMAT_R8G8B8A8_SRGB
+                                                 : swapFormat;
+    if (viewFormats[1] != swapFormat) {
+      info.flags |= VK_SWAPCHAIN_CREATE_MUTABLE_FORMAT_BIT_KHR;
+      formatList.viewFormatCount = 2;
+      formatList.pViewFormats = viewFormats;
+      formatList.pNext = info.pNext;
+      info.pNext = &formatList;
+    }
+    // the old swapchain's images go from the runtime before they're destroyed
+    PortReShadeVulkanSwapchainReset();
+  }
+#endif
   VkSwapchainKHR newSwapchain;
   if (!Check(vkCreateSwapchainKHR(device, &info, nullptr, &newSwapchain),
              "vkCreateSwapchainKHR"))
@@ -854,6 +882,16 @@ bool MakeSwapchain() {
       return false;
     presentSemaphores.push_back(semaphore);
   }
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the runtime's swapchain (init_swapchain; the overlay's images)
+  if (reshadeActive) {
+    std::vector<uint64_t> images(count);
+    for (uint32_t i = 0; i < count; i++)
+      images[i] = HandleBits(swapImages[i]);
+    PortReShadeVulkanSwapchain(HandleBits(swapchain), &info, Data(images),
+                               count);
+  }
+#endif
   swapStale = false;
   if (trace)
     PortLogInfo(
@@ -1103,6 +1141,92 @@ uint32_t CommandBuffers(Frame &frame, VkCommandBuffer *cmds) {
   return count;
 }
 
+#if defined(GTASA_PORT_RESHADE)
+// #6241: $GTASA_PORT_SCREENSHOT_WINDOW's copy of the window's image with
+// ReShade's overlay on it: a command buffer of its own after the overlay's
+// (waiting for ready), which the present then waits for (the semaphore it
+// returns). A test's path only
+VkCommandBuffer shotCmd;
+VkSemaphore shotSemaphore;
+VkSemaphore ReShadeWindowShot(uint32_t imageIndex, VkSemaphore ready,
+                              VKBuffer &shotBuffer) {
+  if (!CreateBuffer(shotBuffer,
+                    (VkDeviceSize)swapExtent.width * swapExtent.height * 4,
+                    VK_BUFFER_USAGE_TRANSFER_DST_BIT, MEMORY_READBACK))
+    return ready;
+  if (!shotCmd) {
+    VkCommandBufferAllocateInfo allocate = {
+        VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+    allocate.commandPool = commandPool;
+    allocate.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    allocate.commandBufferCount = 1;
+    VkSemaphoreCreateInfo semaphoreInfo = {
+        VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    if (!Check(vkAllocateCommandBuffers(device, &allocate, &shotCmd),
+               "vkAllocateCommandBuffers (shot)") ||
+        !Check(
+            vkCreateSemaphore(device, &semaphoreInfo, nullptr, &shotSemaphore),
+            "vkCreateSemaphore (shot)"))
+      return ready;
+  }
+  vkQueueWaitIdle(queue); // the last shot's commands, if any, are done
+  vkResetCommandBuffer(shotCmd, 0);
+  VkCommandBufferBeginInfo begin = {
+      VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+  begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+  vkBeginCommandBuffer(shotCmd, &begin);
+  VkImageMemoryBarrier barrier = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+  barrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+  barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+  barrier.oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+  barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+  barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex =
+      VK_QUEUE_FAMILY_IGNORED;
+  barrier.image = swapImages[imageIndex];
+  barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  barrier.subresourceRange.levelCount = 1;
+  barrier.subresourceRange.layerCount = 1;
+  vkCmdPipelineBarrier(shotCmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                       VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
+                       nullptr, 1, &barrier);
+  VkBufferImageCopy copy = {};
+  copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  copy.imageSubresource.layerCount = 1;
+  copy.imageExtent.width = swapExtent.width;
+  copy.imageExtent.height = swapExtent.height;
+  copy.imageExtent.depth = 1;
+  vkCmdCopyImageToBuffer(shotCmd, swapImages[imageIndex],
+                         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                         shotBuffer.buffer, 1, &copy);
+  barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+  barrier.dstAccessMask = 0;
+  barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+  barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+  vkCmdPipelineBarrier(shotCmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                       VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0,
+                       nullptr, 1, &barrier);
+  VkMemoryBarrier host = {VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+  host.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+  host.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+  vkCmdPipelineBarrier(shotCmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                       VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &host, 0, nullptr, 0,
+                       nullptr);
+  vkEndCommandBuffer(shotCmd);
+  VkPipelineStageFlags stage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+  VkSubmitInfo submit = {VK_STRUCTURE_TYPE_SUBMIT_INFO};
+  submit.waitSemaphoreCount = ready ? 1 : 0;
+  submit.pWaitSemaphores = &ready;
+  submit.pWaitDstStageMask = &stage;
+  submit.commandBufferCount = 1;
+  submit.pCommandBuffers = &shotCmd;
+  submit.signalSemaphoreCount = 1;
+  submit.pSignalSemaphores = &shotSemaphore;
+  Check(vkQueueSubmit(queue, 1, &submit, VK_NULL_HANDLE),
+        "vkQueueSubmit (shot)");
+  return shotSemaphore;
+}
+#endif
+
 void Present() {
   Cmd();
   EndRendering();
@@ -1293,7 +1417,9 @@ void Present() {
     toPresent.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
     VkPipelineStageFlags presentSrcStage =
         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    if (windowShot[0] &&
+    // #6241: with ReShade's overlay the window's image is copied after it's
+    // drawn (below, ReShadeWindowShot), not here
+    if (windowShot[0] && !reshadeActive &&
         CreateBuffer(shotBuffer,
                      (VkDeviceSize)swapExtent.width * swapExtent.height * 4,
                      VK_BUFFER_USAGE_TRANSFER_DST_BIT, MEMORY_READBACK)) {
@@ -1348,10 +1474,22 @@ void Present() {
   uint64_t refresh = 0;
   uint64_t timedTarget =
       0; // a timed present's target (Frame Pacing, below); 0 untimed
+  VkSemaphore presentReady =
+      present ? presentSemaphores[imageIndex] : VK_NULL_HANDLE;
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: ReShade's present event and its overlay, drawn on the window's image
+  // after the frame's commands; the present waits for them instead
+  if (present && reshadeActive) {
+    presentReady = FromBits<VkSemaphore>(PortReShadeVulkanPresent(
+        imageIndex, HandleBits(presentSemaphores[imageIndex])));
+    if (windowShot[0])
+      presentReady = ReShadeWindowShot(imageIndex, presentReady, shotBuffer);
+  }
+#endif
   if (present) {
     VkPresentInfoKHR info = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
-    info.waitSemaphoreCount = 1;
-    info.pWaitSemaphores = &presentSemaphores[imageIndex];
+    info.waitSemaphoreCount = presentReady ? 1 : 0;
+    info.pWaitSemaphores = &presentReady;
     info.swapchainCount = 1;
     info.pSwapchains = &swapchain;
     info.pImageIndices = &imageIndex;
@@ -1493,6 +1631,8 @@ void Present() {
     // screenshot writer's RGBA, bottom row first
     Check(vkWaitForFences(device, 1, &frame.fence, VK_TRUE, UINT64_MAX),
           "vkWaitForFences");
+    if (reshadeActive)
+      vkQueueWaitIdle(queue); // ReShadeWindowShot's copy, submitted after
     unsigned width = swapExtent.width, height = swapExtent.height;
     std::vector<unsigned char> pixels((size_t)width * height * 4);
     bool bgra = swapFormat == VK_FORMAT_B8G8R8A8_UNORM ||
@@ -1678,6 +1818,15 @@ void BeginRendering() {
   vkCmdBeginRendering(cmd, &info);
   rendering = true;
   color->drawnTo = true;
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the add-ons' bind_render_targets_and_depth_stencil, with the views
+  // the rendering draws to (and its clears name)
+  if (reshadeActive) {
+    reshadeColourView = HandleBits(colorAttachment.imageView);
+    reshadeDepthView = depth ? HandleBits(depthAttachment.imageView) : 0;
+    PortReShadeVulkanBindTargets(cmd, 1, &reshadeColourView, reshadeDepthView);
+  }
+#endif
 }
 
 VKSlice Allocate(VkDeviceSize size, VkDeviceSize alignment) {
@@ -1854,6 +2003,23 @@ bool CreateImage(VKImage &image, unsigned width, unsigned height, unsigned mips,
     Check(vkCreateImageView(device, &view, nullptr, &image.attachmentView),
           "vkCreateImageView");
   }
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the render targets and depth buffers add-ons see (init_resource,
+  // init_resource_view); the textures aren't reported
+  if (reshadeActive &&
+      (usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+                VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))) {
+    PortReShadeVulkanImage(HandleBits(image.image), &info,
+                           HandleBits(image.memory.memory),
+                           image.memory.offset);
+    if (image.attachmentView)
+      view.components = VkComponentMapping();
+    view.image = image.image;
+    PortReShadeVulkanImageView(
+        HandleBits(image.attachmentView ? image.attachmentView : image.view),
+        &view);
+  }
+#endif
   image.format = format;
   image.aspect = aspect;
   image.layout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -1871,6 +2037,15 @@ void DestroyImage(VKImage &image) {
   VkImageView view = image.view;
   VkImageView attachmentView = image.attachmentView;
   VKAllocation memory = image.memory;
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: destroy_resource_view and destroy_resource, as the image goes
+  // (its memory waits for the frames in flight)
+  if (reshadeActive && handle) {
+    PortReShadeVulkanImageView(
+        HandleBits(attachmentView ? attachmentView : view), nullptr);
+    PortReShadeVulkanImage(HandleBits(handle), nullptr, 0, 0);
+  }
+#endif
   if (handle)
     Defer([handle, view, attachmentView, memory]() mutable {
       vkDestroyImageView(device, view, nullptr);
@@ -2441,6 +2616,64 @@ void SceneEnd() {
   TargetChanged();
 }
 
+// #6241: the effects drew on the back buffer's resolve: the multisampled colour
+// takes it back (each of a pixel's samples the pixel's colour), through Render
+// Scale's filter at the same size, so the HUD draws over the effects
+void RestoreMultisampled() {
+  if (backSamples == VK_SAMPLE_COUNT_1_BIT || !backMultisampled.image)
+    return;
+  VkPipeline pipeline = ScalePipelineFor(ColourFormat(), backSamples);
+  if (!pipeline)
+    return;
+  EndRendering();
+  // the effects' copy back into the resolve before the filter samples it
+  Barrier(VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+  VKRenderTarget *target = currentTarget;
+  currentTarget = nullptr;
+  BeginRendering();
+  VkCommandBuffer cmd = Cmd();
+  VkViewport viewport = {
+      0.0f, 0.0f, (float)backColor.width, (float)backColor.height, 0.0f, 1.0f};
+  VkRect2D scissor = {{0, 0}, {backColor.width, backColor.height}};
+  vkCmdSetViewport(cmd, 0, 1, &viewport);
+  vkCmdSetScissor(cmd, 0, 1, &scissor);
+  vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+  VKSlice slice = Allocate(4 * sizeof(float),
+                           properties.limits.minUniformBufferOffsetAlignment);
+  float *block = (float *)slice.mapped;
+  block[0] = block[1] = 1.0f;
+  block[2] = (float)backColor.width;
+  block[3] = (float)backColor.height;
+  VkDescriptorBufferInfo uniforms = {slice.buffer, slice.offset,
+                                     4 * sizeof(float)};
+  VkDescriptorImageInfo image = {nearestSampler, backColor.view,
+                                 VK_IMAGE_LAYOUT_GENERAL};
+  VkWriteDescriptorSet writes[2] = {{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET},
+                                    {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}};
+  writes[0].dstBinding = 0;
+  writes[0].descriptorCount = 1;
+  writes[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+  writes[0].pBufferInfo = &uniforms;
+  writes[1].dstBinding = 1;
+  writes[1].descriptorCount = 1;
+  writes[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+  writes[1].pImageInfo = &image;
+  cmdPushDescriptorSet(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0,
+                       2, writes);
+  vkCmdDraw(cmd, 3, 1, 0, 0);
+  InvalidateState();
+  EndRendering();
+  // the resolve and the multisampled colour hold the same: no resolve is due
+  backUnresolved = false;
+  backColor.sampled = true;
+  backColor.recorded = vkFrameSerial;
+  currentTarget = target;
+  if (!currentTarget)
+    SetViewport(0, 0, backColor.width, backColor.height);
+  TargetChanged();
+}
+
 // $GTASA_PORT_VULKAN_TEST_MASK (#4745, tests): a comma-separated list of what
 // the devices are taken not to have, to try the start on a driver that lacks
 // it: device extension names (VK_KHR_push_descriptor ...), "dynamicRendering",
@@ -2690,7 +2923,7 @@ bool Open() {
   // OpDemoteToHelperInvocation, which needs this feature on; every Vulkan 1.3
   // device has it (#4719)
   features13.shaderDemoteToHelperInvocation = VK_TRUE;
-  const char *deviceExtensions[12] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME,
+  const char *deviceExtensions[16] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME,
                                       VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME};
   unsigned numDeviceExtensions = 2;
   // the window's own, when the device has it (the Windows exe's
@@ -2836,6 +3069,33 @@ bool Open() {
   VkDeviceCreateInfo deviceInfo = {VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
   deviceInfo.pNext =
       presentWait ? (void *)&presentWaitFeatures : (void *)&features13;
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: ReShade (embedded, sa.ini's [Display] ReShade) runs on this device:
+  // what its layer would turn on for it (its extensions, Vulkan 1.2's timeline
+  // semaphores and host query reset, 1.3's private data, the features its
+  // effects use where the device has them)
+  PortReShadeVulkanNeeds reshadeNeeds;
+  VkPhysicalDeviceVulkan12Features features12 = {
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
+  const bool reshade = PortReShadeVulkanDeviceNeeds(
+      instance, physicalDevice, reinterpret_cast<void *>(vkGetInstanceProcAddr),
+      &reshadeNeeds);
+  if (reshade) {
+    for (unsigned i = 0; i < reshadeNeeds.numExtensions; i++)
+      deviceExtensions[numDeviceExtensions++] = reshadeNeeds.extensions[i];
+    features12.timelineSemaphore = reshadeNeeds.timelineSemaphore;
+    features12.hostQueryReset = reshadeNeeds.hostQueryReset;
+    features13.privateData = reshadeNeeds.privateData;
+    enabled.samplerAnisotropy |= reshadeNeeds.samplerAnisotropy;
+    enabled.shaderImageGatherExtended = reshadeNeeds.shaderImageGatherExtended;
+    enabled.shaderStorageImageReadWithoutFormat =
+        reshadeNeeds.shaderStorageImageReadWithoutFormat;
+    enabled.shaderStorageImageWriteWithoutFormat =
+        reshadeNeeds.shaderStorageImageWriteWithoutFormat;
+    features12.pNext = const_cast<void *>(deviceInfo.pNext);
+    deviceInfo.pNext = &features12;
+  }
+#endif
   deviceInfo.queueCreateInfoCount = 1;
   deviceInfo.pQueueCreateInfos = &queueInfo;
   deviceInfo.enabledExtensionCount = numDeviceExtensions;
@@ -2849,6 +3109,28 @@ bool Open() {
                 properties.deviceName, ResultName(result), (int)result);
   }
   vkGetDeviceQueue(device, queueFamily, 0, &queue);
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: ReShade's runtime on the device (its add-ons loaded); off if it
+  // can't be, and the game goes on without it
+  if (reshade) {
+    PortReShadeVulkanDevice reshadeDevice = {};
+    reshadeDevice.instance = instance;
+    reshadeDevice.physicalDevice = physicalDevice;
+    reshadeDevice.device = device;
+    reshadeDevice.queue = queue;
+    reshadeDevice.queueFamily = queueFamily;
+    reshadeDevice.apiVersion = VK_API_VERSION_1_3;
+    reshadeDevice.getInstanceProcAddr =
+        reinterpret_cast<void *>(vkGetInstanceProcAddr);
+    reshadeDevice.enabledFeatures = &enabled;
+    reshadeDevice.instanceExtensions = Data(extensions);
+    reshadeDevice.numInstanceExtensions = (unsigned)extensions.size();
+    reshadeDevice.deviceExtensions = deviceExtensions;
+    reshadeDevice.numDeviceExtensions = numDeviceExtensions;
+    reshadeActive = PortReShadeVulkanOpen(reshadeDevice);
+    PortRendererSetEffects(reshadeActive);
+  }
+#endif
   MemoryInit();
   CacheInit();
   // vertices and indices written in place where the device's memory is the
@@ -2982,6 +3264,12 @@ bool Open() {
           "vkAllocateCommandBuffers");
     Check(vkAllocateCommandBuffers(device, &allocate, &frames[i].upload),
           "vkAllocateCommandBuffers");
+#if defined(GTASA_PORT_RESHADE)
+    // #6241: the frame's command buffer, which the effects record into
+    // (init_command_list)
+    if (reshadeActive)
+      PortReShadeVulkanCommandBuffer(frames[i].cmd, true);
+#endif
     frames[i].uploading = false;
     VkFenceCreateInfo fenceInfo = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
     Check(vkCreateFence(device, &fenceInfo, nullptr, &frames[i].fence),
@@ -3061,6 +3349,17 @@ void RQ_Command_rqInit(char *&qData) {
 
 void RQ_Command_rqShutdown(char *&qData) {
   vkDeviceWaitIdle(vk::device);
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: ReShade's runtime saves its settings and its add-ons are unloaded
+  // (the destroy_ events), while the device is still there
+  if (vk::reshadeActive) {
+    for (unsigned i = 0; i < vk::FRAMES; i++)
+      PortReShadeVulkanCommandBuffer(vk::frames[i].cmd, false);
+    PortReShadeVulkanClose();
+    vk::reshadeActive = false;
+    PortRendererSetEffects(false);
+  }
+#endif
   if (vk::timerPool) { // #6075
     vkDestroyQueryPool(vk::device, vk::timerPool, nullptr);
     vk::timerPool = VK_NULL_HANDLE;
@@ -3160,6 +3459,16 @@ void RQ_Command_rqSceneBegin(char *&qData) {
 }
 
 void RQ_Command_rqSceneEnd(char *&qData) { vk::SceneEnd(); }
+
+#if !defined(GTASA_PORT_RESHADE)
+// #6241: a build without ReShade has no effects (RQVKEffects.cpp's)
+void vk::EffectsDepth() {}
+void vk::EffectsRun() {}
+#endif
+
+// #6241: ReShade (embedded)'s points in the frame (RQVKEffects.cpp)
+void RQ_Command_rqEffectsDepth(char *&qData) { vk::EffectsDepth(); }
+void RQ_Command_rqEffects(char *&qData) { vk::EffectsRun(); }
 
 // F12's screenshot (#5829): the back buffer through the swap's pass, read
 void RQ_Command_rqScreenshot(char *&qData) { vk::Screenshot(); }

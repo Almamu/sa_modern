@@ -79,6 +79,7 @@
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKBuffer.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKCache.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKDevice.cpp" />
+    <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKEffects.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKMemory.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKShader.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKState.cpp" />

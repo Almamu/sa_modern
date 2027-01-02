@@ -63,6 +63,7 @@ rename PortShadowMapBeginReceivers
 rename PortShadowMapEndReceivers
 rename PortRenderScaleBeginScene
 rename PortRenderScaleEndScene
+rename PortRenderEffects
 rename PortRendererGetStats
 rename PortRendererStatsWanted
 rename PortRendererGetVideoMemory
@@ -247,6 +248,7 @@ function _PortShadowMapBeginReceivers PortShadowMapBeginReceivers
 function _PortShadowMapEndReceivers PortShadowMapEndReceivers
 function _PortRenderScaleBeginScene PortRenderScaleBeginScene
 function _PortRenderScaleEndScene PortRenderScaleEndScene
+function _PortRenderEffects PortRenderEffects
 function _PortRendererGetStats PortRendererGetStats
 function _PortRendererStatsWanted PortRendererStatsWanted
 function _PortRendererGetVideoMemory PortRendererGetVideoMemory

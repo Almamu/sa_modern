@@ -2410,6 +2410,10 @@ void PortRenderScaleBeginScene(void) {
   SceneActive = TRUE;
 }
 
+/* #6241: ReShade (embedded)'s points in the frame (Main.cpp's Idle,
+   docs/reshade.md): the RQ backends' (bawines2.cpp); none on D3D9 yet */
+void PortRenderEffects(int point) { (void)point; }
+
 void PortRenderScaleEndScene(void) {
   static const RwUInt32 states[] = {
       D3DRS_ZENABLE,         D3DRS_ZWRITEENABLE,      D3DRS_ALPHABLENDENABLE,

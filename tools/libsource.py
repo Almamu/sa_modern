@@ -1,4 +1,5 @@
-"""The game's third-party libraries, libjpeg 6b and RenderWare's libpng 1.0.12 and zlib 1.1.3, each from its upstream
+"""The game's third-party libraries, libjpeg 6b and RenderWare's libpng 1.0.12 and zlib 1.1.3 (and ReShade 6.9.1's patched
+files, OVERLAYS), each from its upstream
 release's files, committed byte for byte under thirdparty/<folder>/ (docs/third-party.md; tools/vendor-thirdparty.py
 checks them against the release), with the game's patches.
 
@@ -139,6 +140,42 @@ def prepared(library):
     return found
 
 
+# #6241: ReShade (port/linux/reshade/reshade.cmake), its patches' files only: a prepared overlay,
+# thirdparty/prepared/<folder>/, of the files the diffs change (at their paths in the folder), and the whole folder of
+# a changed header (its neighbours include it by a quoted name, which finds the folder's own file first); the build
+# puts the overlay ahead of the folder. It's too big a folder to copy whole
+OVERLAYS = {"reshade": "reshade-6.9.1"}
+OVERLAY_TAKEN = (".c", ".cc", ".cpp", ".h", ".hpp", ".inl")
+
+
+def read_tree(path):
+    """The folder's source files below it, by their path in it (with /)."""
+    found = {}
+    for directory, _, names in os.walk(path):
+        for name in sorted(names):
+            if name.endswith(OVERLAY_TAKEN):
+                full = os.path.join(directory, name)
+                with open(full, "rb") as f:
+                    found[os.path.relpath(full, path).replace(os.sep, "/")] = f.read()
+    return found
+
+
+def overlay(folder):
+    """{path in the folder: bytes}: the files a library's diffs change, and the headers beside a changed header."""
+    source = os.path.join(ROOT, "thirdparty", folder)
+    if not os.path.isdir(source):
+        sys.exit(f"thirdparty/{folder} isn't there")
+    files = read_tree(source)
+    patched = dict(files)
+    for path in sorted(glob.glob(os.path.join(PATCHES, folder, "*.patch"))):
+        with open(path, "rb") as f:
+            apply_patch(patched, f.read(), os.path.relpath(path, ROOT))
+    changed = {name for name in patched if patched[name] != files[name]}
+    folders = {os.path.dirname(name) for name in changed if name.endswith((".h", ".hpp"))}
+    return {name: data for name, data in patched.items()
+            if name in changed or (os.path.dirname(name) in folders and name.endswith((".h", ".hpp")))}
+
+
 def readme(folder):
     """A prepared copy's README.txt."""
     return (f"{folder} as the game's builds compile it:\r\n"
@@ -154,6 +191,11 @@ def copies():
             for name, data in prepared(library).items():
                 written[f"thirdparty/prepared/{folder}/{name}"] = data
             written[f"thirdparty/prepared/{folder}/{README}"] = readme(folder)
+    for folder in OVERLAYS.values():
+        for name, data in overlay(folder).items():
+            written[f"thirdparty/prepared/{folder}/{name}"] = data
+        written[f"thirdparty/prepared/{folder}/{README}"] = readme(folder).replace(
+            b"as the game's builds compile it:", b"as the game's builds compile it (the files the patches change):")
     return written
 
 

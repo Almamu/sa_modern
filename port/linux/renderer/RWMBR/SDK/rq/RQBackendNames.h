@@ -140,4 +140,6 @@
 #define RQ_Command_rqDrawIndexedInstanced                                      \
   RQ_BACKEND_NAME(RQ_Command_rqDrawIndexedInstanced)
 #define RQ_Command_rqGpuMark RQ_BACKEND_NAME(RQ_Command_rqGpuMark)
+#define RQ_Command_rqEffectsDepth RQ_BACKEND_NAME(RQ_Command_rqEffectsDepth)
+#define RQ_Command_rqEffects RQ_BACKEND_NAME(RQ_Command_rqEffects)
 #endif

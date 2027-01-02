@@ -1,0 +1,47 @@
+# #6241: add-ons named *.addon64 on a 64-bit build outside Windows too (the pointer size, not _WIN64, says which); the built-in Generic Depth add-on left out when the host binds its own depth (RESHADE_EMBED_NO_GENERIC_DEPTH).
+--- a/source/addon_manager.cpp
++++ b/source/addon_manager.cpp
+@@ -160,6 +160,7 @@ void reshade::load_addons()
+ #endif
+ 
+ #if 1
++#ifndef RESHADE_EMBED_NO_GENERIC_DEPTH // Embedded: the host binds its own depth buffer
+ 	{	addon_info &info = addon_loaded_info.emplace_back();
+ 		info.name = "Generic Depth";
+ 		info.description = "Automatic depth buffer detection that works in the majority of games.";
+@@ -174,6 +175,7 @@ void reshade::load_addons()
+ 			register_addon_depth();
+ 		}
+ 	}
++#endif
+ 	{	addon_info &info = addon_loaded_info.emplace_back();
+ 		info.name = "Effect Runtime Sync";
+ 		info.description = "Adds preset synchronization between different effect runtime instances, e.g. to have changes in a desktop window reflect in VR.";
+@@ -216,7 +218,7 @@ void reshade::load_addons()
+ 		addon_search_path = g_reshade_base_path / addon_search_path;
+ 
+ 	log::message(log::level::info, "Searching for add-ons (*.addon"
+-#ifndef _WIN64
++#if !defined(_WIN64) && (defined(_WIN32) || UINTPTR_MAX == 0xFFFFFFFF) // Outside Windows the pointer size says which
+ 		", *.addon32"
+ #else
+ 		", *.addon64"
+@@ -227,7 +229,7 @@ void reshade::load_addons()
+ 	for (std::filesystem::path path : std::filesystem::directory_iterator(addon_search_path, std::filesystem::directory_options::skip_permission_denied, ec))
+ 	{
+ 		if (path.extension() != L".addon" &&
+-#ifndef _WIN64
++#if !defined(_WIN64) && (defined(_WIN32) || UINTPTR_MAX == 0xFFFFFFFF) // Outside Windows the pointer size says which
+ 			path.extension() != L".addon32")
+ #else
+ 			path.extension() != L".addon64")
+@@ -395,7 +397,9 @@ void reshade::unload_addons()
+ #endif
+ 
+ #if 1
++#ifndef RESHADE_EMBED_NO_GENERIC_DEPTH
+ 	unregister_addon_depth();
++#endif
+ 	unregister_addon_effect_runtime_sync();
+ #endif
+ 

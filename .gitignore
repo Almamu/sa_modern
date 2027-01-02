@@ -8,6 +8,8 @@ devenv.local.nix
 *.idb
 *.i64
 deps
+# ReShade's vendored submodules (#6241), its deps/ folder: committed
+!thirdparty/reshade-6.9.1/deps
 /data/
 /lib/
 

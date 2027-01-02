@@ -12,6 +12,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(GTASA_PORT_RESHADE)
+#include "../../../../../reshade/reshade_host.h" // #6241: ReShade (embedded)
+#endif
 #include "RQVK.h"
 
 float vkConstantColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -531,6 +534,12 @@ void DrawIndexed(char *&qData, unsigned int instances) {
   if (!BindForDraw(TopologyFromRQ(mode)))
     return;
   VkCommandBuffer cmd = vk::Cmd();
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the add-ons' draw_indexed, which may leave the draw out
+  if (vk::reshadeActive &&
+      PortReShadeVulkanDrawIndexed(cmd, count, instances, 0, 0, 0))
+    return;
+#endif
   vkCmdBindIndexBuffer(cmd, indexBuffer, indexOffset & ~(VkDeviceSize)1,
                        VK_INDEX_TYPE_UINT16);
   if (mode == RDM_Quads) {
@@ -568,6 +577,11 @@ void RQ_Command_rqDrawNonIndexed(char *&qData) {
   if (!count || !BindForDraw(TopologyFromRQ(mode)))
     return;
   VkCommandBuffer cmd = vk::Cmd();
+#if defined(GTASA_PORT_RESHADE)
+  // #6241: the add-ons' draw, which may leave it out
+  if (vk::reshadeActive && PortReShadeVulkanDraw(cmd, count, 1, first, 0))
+    return;
+#endif
   if (mode == RDM_Quads) {
     for (unsigned int i = 0; i < count; i += 4)
       vkCmdDraw(cmd, 4, 1, first + i, 0);

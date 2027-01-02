@@ -14,7 +14,10 @@
 
 #include <vulkan/vulkan.h>
 
+#include <stdint.h>
+
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "../RQBuffer.h"
@@ -375,6 +378,40 @@ public:
   void Select() override;
   static VKShader *activeShader;
 };
+
+namespace vk {
+
+// #6241: ReShade (embedded, docs/reshade.md) runs on the device
+// (RQVKDevice.cpp's Open): the backend reports its objects and work to it
+// (reshade_host.h), and RQVKEffects.cpp copies the scene's depth and runs the
+// effects at the frame's points. The views the rendering begun last draws to
+// (BeginRendering's), for the clears' events
+extern bool reshadeActive;
+extern uint64_t reshadeColourView, reshadeDepthView;
+// the effects' points (rqEffectsDepth, rqEffects: RQVKEffects.cpp)
+void EffectsDepth();
+void EffectsRun();
+// the back buffer's resolved colour (BackColor, after ResolveBack) drawn into
+// its multisampled colour again, where there's one: the effects drew on the
+// resolve, and what's drawn after (the HUD) goes on the multisampled one
+// (RQVKDevice.cpp)
+void RestoreMultisampled();
+// a Vulkan handle's 64 bits, and back: a pointer on 64-bit builds, an integer
+// on 32-bit ones
+template <typename T> inline uint64_t HandleBits(T handle) {
+  if constexpr (std::is_pointer<T>::value)
+    return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(handle));
+  else
+    return static_cast<uint64_t>(handle);
+}
+template <typename T> inline T FromBits(uint64_t bits) {
+  if constexpr (std::is_pointer<T>::value)
+    return reinterpret_cast<T>(static_cast<uintptr_t>(bits));
+  else
+    return static_cast<T>(bits);
+}
+
+} // namespace vk
 
 // the frame's counter (RQVKDevice.cpp), for what's valid within one frame's
 // ring buffer
