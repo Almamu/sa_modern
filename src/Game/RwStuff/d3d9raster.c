@@ -1905,6 +1905,15 @@ static RwBool rwD3D9CreateTextureRaster(RwRaster *raster,
                               (rasFormat & rwRASTERFORMATMIPMAP) ? 0 : 1,
                               rasExt->d3dFormat,
                               (IDirect3DTexture9 **)&rasExt->texture);
+    // Fixed (#6245: a PC bug): PC's texture pool (gtaD3D9CreateTexture)
+    // creates its textures without D3DUSAGE_AUTOGENMIPMAP, but PC left
+    // autoMipmap set from the format's check (_rwD3D9RasterCreate). An
+    // automatic-mipmap raster (the PS2 disc's textures, skytexread.c) then got
+    // its mip levels from neither Direct3D nor _rwD3D9RasterUnlock, which
+    // leaves them to Direct3D, and they stayed as the driver made them: black
+    // on NVIDIA's, so surfaces far enough to sample them drew black. Without
+    // the usage, the unlock makes the levels itself
+    rasExt->autoMipmap = 0;
   }
 
   if (FAILED(hr)) {
